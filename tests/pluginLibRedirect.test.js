@@ -19,6 +19,15 @@ test('remaps ../../lib requests from plugin files', () => {
     path.join(appLib, 'frontMatter'));
 });
 
+test('remaps absolute paths built with path.join(__dirname, "..", "..", "lib", ...)', () => {
+  const parent = path.resolve('/res/plugins/addmedia/plugin.js');
+  assert.strictEqual(
+    resolvePluginLibRequest(path.join(path.dirname(parent), '..', '..', 'lib', 'pathSafety'), parent, roots, appLib),
+    path.join(appLib, 'pathSafety'));
+  // An absolute path that is not under <plugins>/../lib is left alone.
+  assert.strictEqual(resolvePluginLibRequest(path.resolve('/res/plugins/addmedia/x.js'), parent, roots, appLib), null);
+});
+
 test('leaves other requests alone', () => {
   const parent = path.resolve('/res/plugins/screenstream/plugin.js');
   assert.strictEqual(resolvePluginLibRequest('./fmp4', parent, roots, appLib), null);
