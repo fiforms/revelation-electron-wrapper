@@ -113,3 +113,13 @@ test('grid conversion keeps dataset styling and handles pasted spreadsheet text'
   assert.deepStrictEqual(gridFromText('m,v\na,1').rows, [['a', 1]]);
   assert.strictEqual(gridFromText('just one cell'), null);
 });
+
+test('deepMerge, setPath and unsetPath ignore prototype-polluting keys', async () => {
+  const { deepMerge, setPath, unsetPath } = await load();
+  deepMerge({}, JSON.parse('{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted":1}},"ok":2}'));
+  setPath({}, '__proto__.polluted', 1);
+  setPath({}, 'constructor.prototype.polluted', 1);
+  unsetPath({}, '__proto__.toString');
+  assert.strictEqual({}.polluted, undefined);
+  assert.strictEqual(deepMerge({}, { ok: 2 }).ok, 2);
+});

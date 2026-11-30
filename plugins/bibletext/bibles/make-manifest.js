@@ -34,7 +34,7 @@ function readInfo(filepath) {
   const head = end > 0 ? text.slice(0, end) : text.slice(0, 20000);
   const field = (tag) => {
     const m = new RegExp(`<${tag}>\\s*([^<]*?)\\s*</${tag}>`, 'i').exec(head);
-    return m ? m[1].replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"') : '';
+    return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '';
   };
   return { title: field('title'), language: field('language'), identifier: field('identifier') };
 }
