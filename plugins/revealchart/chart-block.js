@@ -14,6 +14,8 @@ import { parseCSVTable, toValue } from './csv-utils.js';
 export const CHART_TYPES = ['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea', 'scatter', 'bubble'];
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Keys that would reach Object.prototype if used as a property path or merge key.
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // ---- block <-> items -------------------------------------------------------------------------
 
@@ -94,6 +96,7 @@ export function getPath(obj, path) {
 
 export function setPath(obj, path, value) {
   const keys = path.split('.');
+  if (keys.some((key) => UNSAFE_KEYS.has(key))) return obj;
   let cur = obj;
   for (const key of keys.slice(0, -1)) {
     if (!isPlainObject(cur[key])) cur[key] = {};
@@ -106,6 +109,7 @@ export function setPath(obj, path, value) {
 // Remove a path and any parent objects left empty by it.
 export function unsetPath(obj, path) {
   const keys = path.split('.');
+  if (keys.some((key) => UNSAFE_KEYS.has(key))) return obj;
   const trail = [obj];
   let cur = obj;
   for (const key of keys.slice(0, -1)) {
@@ -124,6 +128,7 @@ export function unsetPath(obj, path) {
 // Merge `patch` into `target` (objects recurse, everything else, arrays included, is replaced).
 export function deepMerge(target, patch) {
   for (const [key, value] of Object.entries(patch)) {
+    if (UNSAFE_KEYS.has(key)) continue;
     if (isPlainObject(value)) {
       if (!isPlainObject(target[key])) target[key] = {};
       deepMerge(target[key], value);
