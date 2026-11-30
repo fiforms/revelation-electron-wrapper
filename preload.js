@@ -163,6 +163,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   convertLargeVariant: (filename) => ipcRenderer.invoke('convert-large-variant', filename),
   reloadServers: () => ipcRenderer.invoke('reload-servers'),
   relaunchApp: () => ipcRenderer.invoke('relaunch-app'),
+  getBrowserCacheInfo: () => ipcRenderer.invoke('get-browser-cache-info'),
+  clearBrowserCache: () => ipcRenderer.invoke('clear-browser-cache'),
   getDisplayList: () => ipcRenderer.invoke('get-display-list'),
   getRuntimeInfo: () => ipcRenderer.invoke('get-runtime-info'),
   installGnomeWindowHelper: () => ipcRenderer.invoke('install-gnome-window-helper'),
