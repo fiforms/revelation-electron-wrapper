@@ -818,6 +818,14 @@
     "Ancient Languages": "Idiomas Antiguos",
     "Other Languages": "Otros Idiomas",
     "Already included": "Ya incluidas",
-    "REVELation includes the King James Version. You can download more translations now, or later with the Bible Downloads button in the Bible Text reader.": "REVELation incluye la Versión Rey Jacobo (King James). Puede descargar más traducciones ahora, o más tarde con el botón Descargas de Biblias en el lector de Texto Bíblico."
+    "REVELation includes the King James Version. You can download more translations now, or later with the Bible Downloads button in the Bible Text reader.": "REVELation incluye la Versión Rey Jacobo (King James). Puede descargar más traducciones ahora, o más tarde con el botón Descargas de Biblias en el lector de Texto Bíblico.",
+    "Browser Cache Size": "Tamaño de la caché del navegador",
+    "How much disk space the app may use to remember downloaded images and videos, so presentations load faster the next time. Default lets Chromium decide. A larger size helps with big video files. Takes effect after restarting the app.": "Cuánto espacio en disco puede usar la aplicación para recordar imágenes y videos descargados, de modo que las presentaciones carguen más rápido la próxima vez. Predeterminado deja que Chromium decida. Un tamaño mayor ayuda con archivos de video grandes. Se aplica al reiniciar la aplicación.",
+    "Browser Cache": "Caché del navegador",
+    "Clear Browser Cache": "Borrar caché del navegador",
+    "Deletes the cached images and videos. They will be downloaded again the next time they are used.": "Elimina las imágenes y videos en caché. Se descargarán de nuevo la próxima vez que se usen.",
+    "Clear the browser cache? Cached images and videos will be downloaded again when next used.": "¿Borrar la caché del navegador? Las imágenes y videos en caché se descargarán de nuevo la próxima vez que se usen.",
+    "Could not clear the browser cache:": "No se pudo borrar la caché del navegador:",
+    "Currently using": "En uso actualmente"
   }
 }

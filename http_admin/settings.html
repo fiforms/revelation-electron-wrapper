@@ -987,6 +987,26 @@
           </div>
           <small id="libreofficePathNote" data-translate>Leave blank to find LibreOffice automatically. Used to convert PowerPoint files to PDF during import.</small>
         </div>
+        <div class="form-group">
+          <label for="browserCacheSizeMB" data-translate>Browser Cache Size</label>
+          <select id="browserCacheSizeMB">
+            <option value="0" data-translate>Default</option>
+            <option value="512">512 MB</option>
+            <option value="1024">1 GB</option>
+            <option value="2048">2 GB</option>
+            <option value="4096">4 GB</option>
+            <option value="8192">8 GB</option>
+          </select>
+          <small data-translate>How much disk space the app may use to remember downloaded images and videos, so presentations load faster the next time. Default lets Chromium decide. A larger size helps with big video files. Takes effect after restarting the app.</small>
+        </div>
+        <div class="form-group">
+          <label data-translate>Browser Cache</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button id="clearBrowserCache" type="button" style="margin-top:0.5rem;" data-translate>Clear Browser Cache</button>
+            <span id="browserCacheSizeLabel"></span>
+          </div>
+          <small data-translate>Deletes the cached images and videos. They will be downloaded again the next time they are used.</small>
+        </div>
       </div><!-- /tab-folders -->
 
       <!-- ── PIP ── -->

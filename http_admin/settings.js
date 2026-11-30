@@ -41,6 +41,9 @@ const revealRemotePublicServerNote = document.getElementById('revealRemotePublic
 const ffmpegPath = document.getElementById('ffmpegPath');
 const libreofficePath = document.getElementById('libreofficePath');
 const libreofficePathNote = document.getElementById('libreofficePathNote');
+const browserCacheSizeSelect = document.getElementById('browserCacheSizeMB');
+const clearBrowserCacheBtn = document.getElementById('clearBrowserCache');
+const browserCacheSizeLabel = document.getElementById('browserCacheSizeLabel');
 const saveButton = document.getElementById('saveBtn');
 const pluginListContainer = document.getElementById('plugin-list');
 const presentationsDirInput = document.getElementById('presentationsDir');
@@ -96,6 +99,21 @@ window.addEventListener('beforeunload', (event) => {
   event.preventDefault();
   event.returnValue = '';
 });
+
+// Shows the current size of the browser cache next to the Clear button.
+function showBrowserCacheSize(bytes) {
+  const mb = Math.round((Number(bytes) || 0) / (1024 * 1024));
+  browserCacheSizeLabel.textContent = `${t('Currently using')} ${mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`}`;
+}
+
+async function refreshBrowserCacheSize() {
+  try {
+    const info = await window.electronAPI.getBrowserCacheInfo();
+    showBrowserCacheSize(info?.sizeBytes);
+  } catch {
+    browserCacheSizeLabel.textContent = '';
+  }
+}
 
 // Shows where LibreOffice was found (or that it is missing) under the path field.
 async function refreshLibreOfficeDetection() {
@@ -851,6 +869,8 @@ async function loadSettings() {
   updateRevealRemotePublicServerNote();
   ffmpegPath.value = config.ffmpegPath;
   libreofficePath.value = config.libreofficePath || '';
+  browserCacheSizeSelect.value = String(config.browserCacheSizeMB || 0);
+  refreshBrowserCacheSize();
   refreshLibreOfficeDetection();
   startupMode.value = config.mode;
   httpsEnabledInput.checked = config.httpsEnabled === true;
@@ -927,6 +947,19 @@ async function loadSettings() {
     }
   });
   libreofficePath.addEventListener('change', refreshLibreOfficeDetection);
+
+  browserCacheSizeSelect.addEventListener('change', markDirty);
+  clearBrowserCacheBtn.addEventListener('click', async () => {
+    if (!window.confirm(t('Clear the browser cache? Cached images and videos will be downloaded again when next used.'))) return;
+    clearBrowserCacheBtn.disabled = true;
+    try {
+      const result = await window.electronAPI.clearBrowserCache();
+      if (result?.success) showBrowserCacheSize(result.sizeBytes);
+      else window.alert(`${t('Could not clear the browser cache:')} ${result?.error || ''}`);
+    } finally {
+      clearBrowserCacheBtn.disabled = false;
+    }
+  });
 
   document.getElementById('browsePresentationsDir').addEventListener('click', async () => {
     const newPath = await window.electronAPI.selectPresentationsDir();
@@ -1276,6 +1309,7 @@ async function saveSettings() {
     autoConvertAv1Media: autoConvertAv1Media.checked,
     ffmpegPath: ffmpegPath.value,
     libreofficePath: libreofficePath.value.trim(),
+    browserCacheSizeMB: parseInt(browserCacheSizeSelect.value, 10) || 0,
     mode: startupMode.value,
     httpsEnabled: httpsEnabledInput.checked,
     mdnsBrowse: mdnsBrowse.checked,

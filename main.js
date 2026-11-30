@@ -103,6 +103,7 @@ const { serverManager } = require('./lib/serverManager');
 const { configPath } = require('./lib/configManager');
 const { profileWindow } = require('./lib/profileWindow');
 const { settingsWindow } = require('./lib/settingsWindow');
+const { browserCache, applyDiskCacheSizeSwitch } = require('./lib/browserCache');
 const { mdnsManager } = require('./lib/mdnsManager');
 const { peerPairingWindow } = require('./lib/peerPairingWindow');
 const { pdfExport } = require('./lib/pdfExport');
@@ -164,6 +165,9 @@ console.log(`Loaded ${Object.keys(AppContext.translations).length} translations.
 // Tell Chromium the UI language (spell-check, dialogs)
 app.commandLine.appendSwitch('lang', AppContext.config.language || 'en');
 
+// Optional bigger Chromium disk cache (Settings -> Folders & Paths); unset/0 keeps Chromium's automatic size
+applyDiskCacheSizeSwitch(app, AppContext.config);
+
 // Accept our self-signed certificate for localhost / LAN addresses
 if (AppContext.config.httpsEnabled) {
   trustPrivateNetworkCertificates();
@@ -179,6 +183,7 @@ openedPresentation.register(ipcMain, AppContext);
 pdfExport.register(ipcMain, AppContext);
 handoutWindow.register(ipcMain, AppContext);
 settingsWindow.register(ipcMain, AppContext);
+browserCache.register(ipcMain, AppContext);
 peerPairingWindow.register(ipcMain, AppContext);
 aboutWindow.register(ipcMain, AppContext);
 mainMenu.register(ipcMain, AppContext);
