@@ -2,7 +2,7 @@
 // restores everything afterwards via package-stash.js). Steps: strip
 // non-distribution plugins, copy the WordPress plugin zip into dist/, stash
 // revelation/presentations_* folders and every plugins/bibletext/bibles module except the bundled KJV (plus the
-// KJV's .json and .xml.gz when its .xml exists), run
+// KJV's regenerated caches), run
 // `npm prune --production` in revelation/ (original node_modules is stashed as a
 // copy), stash build-only packages, zip + stash plugins/popplerpdf. Nothing is deleted
 // permanently except dangling node_modules/.bin links.
@@ -73,39 +73,41 @@ function removePresentationDirs() {
 // The release build bundles only the Bibles named here (file name without extension); every other module is
 // stashed. Users download the rest from the app: the first-run setup and the Bible Downloads page
 // (plugins/bibletext/bibleDownloader.js). Dev checkouts keep everything (npm run fetch-blobs).
-const BUNDLED_BIBLES = ['SF_2009-01-23_ENG_KJV_(KING JAMES VERSION)'];
+const BUNDLED_BIBLES = ['KJV'];
 
-// Of the bundled Bibles, ships only the Zefania .xml. The .json is a cache the plugin regenerates from the XML
-// (localbiblemanager.js), and a .xml.gz next to an .xml is the same text compressed (the loader would
-// skip it as a duplicate translation id). A .xml.gz with no .xml beside it is kept: it is the only copy.
+// Of the bundled Bibles, ships only the source: a Zefania .xml, or a .usfm.zip with its .info.json. The caches the plugin
+// regenerates from the source (localbiblemanager.js: .json, .json.gz and the .runs folders) never ship, and a .xml.gz
+// next to an .xml is the same text compressed (the loader would skip it as a duplicate translation id). A .xml.gz with
+// no .xml beside it is kept: it is the only copy.
+const BIBLE_FILE_SUFFIX = /(?:\.usfm)?\.(?:info\.json|json\.gz|json|runs|xml\.gz|xml|zip)$/i;
 function removeBibleDerivedFiles() {
   if (!fs.existsSync(pluginsBibletextDir)) {
     return;
   }
-  const names = fs.readdirSync(pluginsBibletextDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name);
+  const entries = fs.readdirSync(pluginsBibletextDir, { withFileTypes: true });
+  const names = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
   const lower = new Set(names.map((name) => name.toLowerCase()));
   const bundled = new Set(BUNDLED_BIBLES.map((name) => name.toLowerCase()));
   for (const name of BUNDLED_BIBLES) {
-    if (!lower.has(`${name}.xml`.toLowerCase()) && !lower.has(`${name}.xml.gz`.toLowerCase())) {
+    if (!['.xml', '.xml.gz', '.usfm.zip'].some((ext) => lower.has(`${name}${ext}`.toLowerCase()))) {
       throw new Error(`Bundled Bible "${name}" is missing from plugins/bibletext/bibles (run npm run fetch-blobs).`);
     }
   }
-  for (const name of names) {
-    const isJson = /\.json$/i.test(name);
-    const isGz = /\.xml\.gz$/i.test(name);
-    const isXml = /\.xml$/i.test(name);
-    if (!(isJson || isGz || isXml)) continue; // BIBLES.md, make-manifest.js
-    if (!bundled.has(name.replace(/\.(?:xml\.gz|xml|json)$/i, '').toLowerCase())) {
+  for (const entry of entries) {
+    const name = entry.name;
+    if (!BIBLE_FILE_SUFFIX.test(name)) continue; // BIBLES.md, make-manifest.js
+    const isCache = entry.isDirectory() || /\.json(?:\.gz)?$/i.test(name) && !/\.info\.json$/i.test(name);
+    if (!entry.isDirectory() && !entry.isFile()) continue;
+    if (entry.isDirectory() && !/\.runs$/i.test(name)) continue;
+    if (!bundled.has(name.replace(BIBLE_FILE_SUFFIX, '').toLowerCase()) || isCache) {
       stashPath(path.join(pluginsBibletextDir, name));
       continue;
     }
-    if (isGz && !lower.has(name.slice(0, -3).toLowerCase())) {
+    if (/\.xml\.gz$/i.test(name) && !lower.has(name.slice(0, -3).toLowerCase())) {
       console.warn(`⚠️  ${name} has no .xml beside it; shipping the .xml.gz.`);
       continue;
     }
-    if (isJson || isGz) {
+    if (/\.xml\.gz$/i.test(name)) {
       stashPath(path.join(pluginsBibletextDir, name));
     }
   }
