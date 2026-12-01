@@ -1,15 +1,26 @@
 // plugins/bibletext/localbiblemanager.js  (main process, required by plugin.js)
 //
 // Loads local Bible modules from plugins/bibletext/bibles/ (the Bibles bundled with the app) and from the
-// user's own folder (downloads, see bibleDownloader.js). Each *.xml / *.xml.gz
-// (Zefania-style) is converted once to a *.json cache (re-converted when the
-// XML is newer) and the JSON is what is kept in memory (`biblelist`).
+// user's own folder (downloads, see bibleDownloader.js). A Bible source is one of
+//   *.xml / *.xml.gz   Zefania-style XML (also <bible><b><c><v>)       -> convertXMLtoJSON
+//   *.usfm.zip         a zip of USFM book files (usfmSource.js)        -> convertSourceToJSON
+// and is converted to a gzipped cache (bibleCache.js: <name>.json.gz plus a <name>.runs/ folder of word-level data;
+// bibleSchema.js describes it). The cache is rebuilt when the source is newer or when its schemaVersion is not
+// bibleSchema.SCHEMA_VERSION, so a newer app re-reads the sources already on disk. Caches whose source is gone are removed on
+// every load (bibleCache.removeCaches, which only touches real caches), loads run one at a time, and rebuildCaches() deletes
+// them all and rebuilds (the page's "Rebuild caches"). `biblelist` holds each Bible's
+// { id, name, info, path (its text cache) }; the last few parsed caches are kept in memory for chapter and search calls.
 // Provides getBookCatalog, getChapter, searchVerses and getVerse (reference parsing).
 const fs = require('fs/promises');
 const { constants: fsConstants } = require('fs');
 const path = require('path');
 const xml2js = require('xml2js');
 const zlib = require('zlib');
+const { SCHEMA_VERSION } = require('./bibleSchema');
+const { readUsfmZip, sidecarInfoPath } = require('./usfmSource');
+const bibleCache = require('./bibleCache');
+
+const SOURCE_FILE = /\.(?:xml(?:\.gz)?|usfm\.zip)$/i;
 
 const parser = new xml2js.Parser({
     explicitChildren: true,
@@ -23,13 +34,23 @@ const parser = new xml2js.Parser({
 
 const localBibleManager = {
     biblelist: [],
+    _parsed: new Map(), // text-cache path -> parsed Bible, the few most recently used
 
     // dirs: a folder or an array of folders (the bundled Bibles first, then the user's downloads). When two files
     // have the same translation id the first one wins. The *.json cache sits next to its XML; for a folder the app
     // cannot write to (an installed app's resources) it goes to cacheDir instead.
-    async loadBibles(dirs, { cacheDir } = {}) {
+    // Runs queue up instead of overlapping: a second reload (a download finishing during startup) must not sweep the caches the
+    // first one is still building.
+    loadBibles(dirs, opts = {}) {
+        const run = (this._queue || Promise.resolve()).then(() => this._loadBibles(dirs, opts));
+        this._queue = run.catch(() => {});
+        return run;
+    },
+
+    async _loadBibles(dirs, { cacheDir } = {}) {
         // Rebuild the in-memory list from disk each time this is called.
         this.biblelist = [];
+        this._parsed.clear();
         const seenTranslationIds = new Set();
 
         const sources = [];
@@ -43,95 +64,119 @@ const localBibleManager = {
             }
             const writable = await fs.access(dirPath, fsConstants.W_OK).then(() => true, () => false);
             if (!writable && cacheDir) await fs.mkdir(cacheDir, { recursive: true });
-            for (const xmlFile of files.filter(f => (f.toLowerCase().endsWith('.xml') || f.toLowerCase().endsWith('.xml.gz')))) {
-                const jsonName = xmlFile.replace(/\.xml(?:\.gz)?$/i, '.json');
+            for (const srcFile of files.filter(f => SOURCE_FILE.test(f))) {
+                const jsonName = srcFile.replace(/\.(?:xml(?:\.gz)?|zip)$/i, '.json.gz'); // NET.xml -> NET.json.gz, NET.usfm.zip -> NET.usfm.json.gz
                 sources.push({
-                    xmlFile,
-                    xmlPath: path.join(dirPath, xmlFile),
+                    srcFile,
+                    dir: dirPath,
+                    srcPath: path.join(dirPath, srcFile),
                     jsonPath: path.join(!writable && cacheDir ? cacheDir : dirPath, jsonName)
                 });
             }
         }
 
-        for (const { xmlFile, xmlPath, jsonPath } of sources) {
-
-            let needsConvert = false;
-
-            try {
-                const [xmlStat, jsonStat] = await Promise.all([
-                    fs.stat(xmlPath),
-                    fs.stat(jsonPath).catch(() => null)   // if json doesn't exist → null
-                ]);
-
-                if (!jsonStat) {
-                    needsConvert = true;
-                } else if (xmlStat.mtimeMs > jsonStat.mtimeMs) {
-                    needsConvert = true;
-                }
-
-            } catch (err) {
-                console.error(`Stat error for ${xmlFile}:`, err);
-                needsConvert = true;
+        for (const { srcFile, dir, srcPath, jsonPath } of sources) {
+            const bible = await this._loadOrConvert(srcFile, srcPath, jsonPath);
+            if (!bible) continue;
+            const translationId = String(bible?.info?.identifier || bible?.id || '').toLowerCase();
+            if (!translationId) {
+                console.warn(`⚠️  Skipping ${jsonPath}: missing translation identifier.`);
+                continue;
             }
-
-            if (needsConvert) {
-                console.log(`📘 Converting ${xmlFile} → JSON…`);
-                await this.convertXMLtoJSON(xmlPath, jsonPath);
+            if (seenTranslationIds.has(translationId)) {
+                console.warn(`⚠️  Skipping duplicate local translation id "${translationId}" from ${jsonPath}.`);
+                continue;
             }
+            seenTranslationIds.add(translationId);
 
-            // Load the newly-created or existing JSON
-            try {
-                const jsonText = await fs.readFile(jsonPath, 'utf8');
-                const bible = JSON.parse(jsonText);
-                const translationId = String(bible?.info?.identifier || bible?.id || '').toLowerCase();
-                if (!translationId) {
-                    console.warn(`⚠️  Skipping ${jsonPath}: missing translation identifier.`);
-                    continue;
-                }
-                if (seenTranslationIds.has(translationId)) {
-                    console.warn(`⚠️  Skipping duplicate local translation id "${translationId}" from ${jsonPath}.`);
-                    continue;
-                }
-                seenTranslationIds.add(translationId);
-
-                this.biblelist.push({
-                    id: bible.id,
-                    name: bible.name,
-                    info: bible.info,
-                    path: jsonPath,
-                });
-
-            } catch (err) {
-                console.error(`❌ Failed to load ${jsonPath}:`, err);
-                console.warn(`⚠️  Rebuilding ${jsonPath} from source XML...`);
-                try {
-                    await this.convertXMLtoJSON(xmlPath, jsonPath);
-                    const rebuiltText = await fs.readFile(jsonPath, 'utf8');
-                    const bible = JSON.parse(rebuiltText);
-                    const translationId = String(bible?.info?.identifier || bible?.id || '').toLowerCase();
-                    if (!translationId) {
-                        console.warn(`⚠️  Skipping rebuilt ${jsonPath}: missing translation identifier.`);
-                        continue;
-                    }
-                    if (seenTranslationIds.has(translationId)) {
-                        console.warn(`⚠️  Skipping duplicate rebuilt local translation id "${translationId}" from ${jsonPath}.`);
-                        continue;
-                    }
-                    seenTranslationIds.add(translationId);
-                    this.biblelist.push({
-                        id: bible.id,
-                        name: bible.name,
-                        info: bible.info,
-                        path: jsonPath,
-                    });
-                    console.log(`✔ Rebuilt and loaded ${jsonPath}`);
-                } catch (rebuildErr) {
-                    console.error(`❌ Rebuild failed for ${jsonPath}:`, rebuildErr);
-                }
-            }
+            this.biblelist.push({
+                id: bible.id,
+                name: bible.name,
+                info: bible.info,
+                path: jsonPath,
+                base: srcFile.replace(/(?:\.usfm\.zip|\.xml(?:\.gz)?)$/i, ''), // the source's name without extension
+                file: srcFile, // the source file's name, and dir: the folder it is in
+                dir,
+            });
         }
 
+        // Caches whose source is gone (a Bible deleted by hand) are no use: remove them. Only real caches are touched (bibleCache.js).
+        const keep = new Set(sources.map(s => s.jsonPath));
+        const places = new Set([...sources.map(s => path.dirname(s.jsonPath)), ...(cacheDir ? [cacheDir] : [])]);
+        let orphans = 0;
+        for (const place of places) orphans += bibleCache.removeCaches(place, { keep });
+        if (orphans) console.log(`🧹 Removed ${orphans} cache(s) of Bibles that are no longer installed.`);
+
         console.log(`📚 Loaded ${this.biblelist.length} Bible(s).`);
+    },
+
+    // Deletes every cache in these folders and builds them again from the sources ("Rebuild caches"). Resolves how many caches were
+    // removed. The sources are never touched.
+    rebuildCaches(dirs, { cacheDir } = {}) {
+        const run = (this._queue || Promise.resolve()).then(async () => {
+            const places = new Set([].concat(dirs).concat(cacheDir ? [cacheDir] : []));
+            let removed = 0;
+            for (const place of places) removed += bibleCache.removeCaches(place);
+            await this._loadBibles(dirs, { cacheDir });
+            return removed;
+        });
+        this._queue = run.catch(() => {});
+        return run;
+    },
+
+    // The up-to-date parsed cache for one source, converting first when the cache is missing, older than the source
+    // (or its sidecar), unreadable, or built under a different schemaVersion. If a rebuild fails an older readable
+    // cache is still used. Resolves null when nothing usable exists.
+    async _loadOrConvert(srcFile, srcPath, jsonPath) {
+        const readCache = async () => {
+            try {
+                return bibleCache.readText(jsonPath);
+            } catch {
+                return null;
+            }
+        };
+        let newest = 0;
+        try {
+            newest = (await fs.stat(srcPath)).mtimeMs;
+            if (/\.zip$/i.test(srcPath)) newest = Math.max(newest, (await fs.stat(sidecarInfoPath(srcPath)).catch(() => null))?.mtimeMs || 0);
+        } catch (err) {
+            console.error(`Stat error for ${srcFile}:`, err);
+        }
+        const cacheStat = await fs.stat(jsonPath).catch(() => null);
+        const cached = cacheStat ? await readCache() : null;
+        if (cached && cacheStat.mtimeMs >= newest && cached.schemaVersion === SCHEMA_VERSION) return cached;
+
+        console.log(`📘 Converting ${srcFile} → JSON…`);
+        await this.convertSourceToJSON(srcPath, jsonPath);
+        const rebuilt = await readCache();
+        if (rebuilt && rebuilt.schemaVersion === SCHEMA_VERSION) return rebuilt;
+        if (cached) console.warn(`⚠️  Rebuild failed for ${jsonPath}; using the existing cache.`);
+        return rebuilt || cached;
+    },
+
+    // Converts any supported Bible source (see the header) to its JSON cache. Never throws: a bad source is logged
+    // and nothing is written.
+    async convertSourceToJSON(srcPath, jsonPath) {
+        if (!/\.usfm\.zip$/i.test(srcPath)) return this.convertXMLtoJSON(srcPath, jsonPath);
+        let result;
+        try {
+            result = await readUsfmZip(srcPath);
+        } catch (err) {
+            console.error(`❌ Could not read ${srcPath}:`, err.message);
+            return;
+        }
+        for (const b of result.books) b.abbr = this._canonicalAbbr(b.name);
+        delete result.notes;
+        await this._writeJson(jsonPath, result);
+    },
+
+    async _writeJson(jsonFile, result) {
+        try {
+            await bibleCache.writeCache(jsonFile, result);
+            console.log(`✔ Wrote ${jsonFile}`);
+        } catch (err) {
+            console.error(`❌ Failed to write ${jsonFile}:`, err);
+        }
     },
 
     async convertXMLtoJSON(xmlFile, jsonFile) {
@@ -182,15 +227,7 @@ const localBibleManager = {
             return;
         }
 
-        // Save JSON
-        try {
-            const tmpFile = `${jsonFile}.tmp`;
-            await fs.writeFile(tmpFile, JSON.stringify(result, null, 2), 'utf8');
-            await fs.rename(tmpFile, jsonFile);
-            console.log(`✔ Wrote ${jsonFile}`);
-        } catch (err) {
-            console.error(`❌ Failed to write ${jsonFile}:`, err);
-        }
+        await this._writeJson(jsonFile, result);
     },
 
     // -------------------------
@@ -243,6 +280,7 @@ const localBibleManager = {
             const chapters = Array.isArray(chaptersIn) ? chaptersIn : [chaptersIn];
 
             const outChapters = [];
+            const outNums = [];
 
             for (const chapter of chapters) {
                 const children = chapter.$$ || [];
@@ -288,13 +326,21 @@ const localBibleManager = {
                 });
 
                 outChapters.push(outVerses);
+
+                // The module's own verse numbers; only kept for a chapter that is not simply 1..n in order.
+                const chNums = verses.map((v, i) => {
+                    const n = Number((v.$ || {})[shortTags ? 'n' : 'vnumber']);
+                    return Number.isInteger(n) && n >= 0 ? n : i + 1;
+                });
+                outNums.push(chNums.every((n, i) => n === i + 1) ? null : chNums);
             }
 
             outBooks.push({
                 num: bookNum,
                 name: bookName,
                 abbr: this._canonicalAbbr(bookName),
-                chapters: outChapters
+                chapters: outChapters,
+                ...(outNums.some(Boolean) ? { nums: outNums } : {})
             });
         }
 
@@ -427,19 +473,29 @@ const localBibleManager = {
 
     _findBibleInfo(translation) {
         const raw = this._stripLocalSuffix(translation).toLowerCase();
-        return this.biblelist.find(b =>
-            String(b?.id || '').toLowerCase() === raw ||
-            String(b?.info?.identifier || '').toLowerCase() === raw
-        ) || null;
+        // An alias is an older identifier a replacement Bible keeps answering to (saved "WEB.local" still works).
+        const isMatch = (b) => String(b?.id || '').toLowerCase() === raw ||
+            String(b?.info?.identifier || '').toLowerCase() === raw;
+        return this.biblelist.find(isMatch) ||
+            this.biblelist.find(b => (Array.isArray(b?.info?.aliases) ? b.info.aliases : []).some(a => String(a).toLowerCase() === raw)) ||
+            null;
     },
 
     _loadBibleJSON(bibleInfo) {
         if (!bibleInfo?.path) {
             return { error: 'Bible path is missing.' };
         }
+        const hit = this._parsed.get(bibleInfo.path);
+        if (hit) {
+            this._parsed.delete(bibleInfo.path); // re-insert: most recently used goes last
+            this._parsed.set(bibleInfo.path, hit);
+            return { bible: hit };
+        }
         try {
-            const jsonText = require('fs').readFileSync(bibleInfo.path, 'utf8');
-            return { bible: JSON.parse(jsonText) };
+            const bible = bibleCache.readText(bibleInfo.path);
+            this._parsed.set(bibleInfo.path, bible);
+            if (this._parsed.size > 3) this._parsed.delete(this._parsed.keys().next().value);
+            return { bible };
         } catch (_err) {
             return { error: `Failed to load Bible data for '${bibleInfo?.id || 'unknown'}'.` };
         }
@@ -472,6 +528,25 @@ const localBibleManager = {
         return { error: `Book '${book}' not found.` };
     },
 
+    // ---- verse numbers (bibleSchema.js: book.nums) -------------------------------------------------------------
+    // Entry i of chapter c (0-based) has { num, end? }: num 0 is a heading that belongs to the chapter (a psalm title) and
+    // is shown without a number; end is set for a range such as \v 3-4.
+    _entryNum(book, c, i) {
+        const n = book?.nums?.[c]?.[i] ?? i + 1;
+        return Array.isArray(n) ? { num: n[0], end: n[1] } : { num: n };
+    },
+
+    // Indexes of the entries of chapter c whose numbers overlap start..end, in reading order.
+    _entriesInRange(book, c, start, end) {
+        const out = [];
+        const count = book?.chapters?.[c]?.length || 0;
+        for (let i = 0; i < count; i += 1) {
+            const { num, end: last } = this._entryNum(book, c, i);
+            if (num <= end && (last ?? num) >= start) out.push(i);
+        }
+        return out;
+    },
+
     getBookCatalog(translation) {
         const bibleInfo = this._findBibleInfo(translation);
         if (!bibleInfo) {
@@ -494,7 +569,7 @@ const localBibleManager = {
         };
     },
 
-    getChapter(translation, book, chapter) {
+    getChapter(translation, book, chapter, { runs = false } = {}) {
         const bibleInfo = this._findBibleInfo(translation);
         if (!bibleInfo) {
             return { error: `Translation '${translation}' not loaded.` };
@@ -521,16 +596,22 @@ const localBibleManager = {
         }
 
         const chapterArr = Array.isArray(chapters[chapterNum - 1]) ? chapters[chapterNum - 1] : [];
+        // Word-level data (Strong's etc.) is read from its own file, and only when asked for.
+        const bookRuns = runs && resolved.hasRuns ? bibleCache.readRuns(bibleInfo.path, resolved.num) : null;
+        const chapterRuns = Array.isArray(bookRuns?.[chapterNum - 1]) ? bookRuns[chapterNum - 1] : [];
         const verses = chapterArr
-            .map((text, idx) => ({ num: idx + 1, text: String(text || '').trim() }))
+            .map((text, idx) => ({ ...this._entryNum(resolved, chapterNum - 1, idx), text: String(text || '').trim(), runs: chapterRuns[idx] || undefined }))
             .filter(v => v.text.length > 0);
+        const flowIn = Array.isArray(resolved.flow?.[chapterNum - 1]) ? resolved.flow[chapterNum - 1] : [];
+        const flow = flowIn.map(([i, kind, offset]) => ({ verse: this._entryNum(resolved, chapterNum - 1, i).num, kind, offset: offset || 0 }));
 
         return {
             translation: String(bibleInfo.info?.identifier || bibleInfo.id || ''),
             translationName: String(bible?.name || bibleInfo.name || ''),
             book: String(resolved.name || book),
             chapter: chapterNum,
-            verses
+            verses,
+            ...(flow.length ? { flow } : {})
         };
     },
 
@@ -574,7 +655,7 @@ const localBibleManager = {
                     matches.push({
                         book: bookName,
                         chapter: cIdx + 1,
-                        verse: vIdx + 1,
+                        ...(() => { const { num, end } = this._entryNum(book, cIdx, vIdx); return end ? { verse: num, verseEnd: end } : { verse: num }; })(),
                         text
                     });
 
@@ -604,7 +685,10 @@ const localBibleManager = {
         };
     },
 
-    getVerse(translation, reference) {
+    // reference: "John 3:16", "John 3:16-18,20", or a whole chapter, "Psalm 3". Verse 0 is a chapter's heading (a psalm title).
+    // includeHeading: when the passage includes verse 1 and the chapter has a heading, it comes back as `heading` (text) so the
+    // caller can put it on a line above verse 1. Resolves { translation, book, chapter, verses: [{ num, end?, text }], heading? }.
+    getVerse(translation, reference, { includeHeading = false } = {}) {
         const bibleInfo = this._findBibleInfo(translation);
 
         if (!bibleInfo) {
@@ -614,7 +698,7 @@ const localBibleManager = {
         const parsed = this._parseReference(reference);
         if (parsed.error) return parsed;
 
-        const { book, chapter, ranges } = parsed;
+        let { book, chapter, ranges } = parsed;
 
         const loaded = this._loadBibleJSON(bibleInfo);
         if (loaded.error) return loaded;
@@ -623,27 +707,38 @@ const localBibleManager = {
         if (!bookObj) return { error: `Book '${book}' not found in ${translation}.` };
         if (bookObj.error) return bookObj;
 
+        // "Jude 3" in a one-chapter book is verse 3, not chapter 3.
+        if (parsed.chapterOnly && bookObj.chapters.length === 1 && chapter > 1) {
+            ranges = [{ start: chapter, end: chapter }];
+            chapter = 1;
+        }
+
         if (chapter < 1 || chapter > bookObj.chapters.length) {
             return { error: `Chapter '${chapter}' out of range for ${book}.` };
         }
 
-        const chapterArr = bookObj.chapters[chapter - 1];
-
+        const c = chapter - 1;
+        const chapterArr = bookObj.chapters[c];
+        const seen = new Set();
         const results = [];
         for (const r of ranges) {
-            for (let v = r.start; v <= r.end; v++) {
-                const text = chapterArr[v - 1];
+            for (const i of this._entriesInRange(bookObj, c, r.start, r.end)) {
+                if (seen.has(i)) continue;
+                seen.add(i);
+                const text = chapterArr[i];
                 if (!text) continue;
-                results.push({ num: v, text });
+                results.push({ ...this._entryNum(bookObj, c, i), text });
             }
         }
 
-        return {
-            translation,
-            book: bookObj.name,
-            chapter,
-            verses: results
-        };
+        const out = { translation, book: bookObj.name, chapter, verses: results };
+        const hasVerseOne = results.some(v => v.num <= 1 && (v.end ?? v.num) >= 1);
+        if (includeHeading && hasVerseOne && !results.some(v => v.num === 0)) {
+            const headingIdx = this._entriesInRange(bookObj, c, 0, 0)[0];
+            const heading = headingIdx === undefined ? '' : String(chapterArr[headingIdx] || '').trim();
+            if (heading) out.heading = heading;
+        }
+        return out;
     },
 
     _parseReference(ref) {
@@ -660,6 +755,12 @@ const localBibleManager = {
 
         const book = bookMatch[0].trim();
         const remainder = ref.slice(bookMatch[0].length).trim();
+
+        // A bare chapter ("Psalm 3") is the whole chapter.
+        const chapterOnly = remainder.match(/^(\d+)$/);
+        if (chapterOnly) {
+            return { book, chapter: Number(chapterOnly[1]), ranges: [{ start: 1, end: Infinity }], chapterOnly: true };
+        }
 
         // Expect chapter:verse or chapter:range
         const chapMatch = remainder.match(/^(\d+)\s*[:.]\s*(.+)$/);
