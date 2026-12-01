@@ -32,6 +32,7 @@ module.exports = {
         translation: sp.get('translation') || 'KJV.local',
         includeAttribution: sp.get('attribution') !== 'false',
         referenceSlidePosition: 'none',
+        includeHeading: sp.get('heading') !== 'false',
         translationLanguageCode: sp.get('lang') || ''
       });
       if (!result.success) throw { status: 400, message: result.error };

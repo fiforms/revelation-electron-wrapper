@@ -9,7 +9,8 @@
 // Config keys: esvApiKey, bibleAPI ("none" disables online lookups), defaultTranslation.
 // IPC (pluginTrigger('bibletext', <name>)): open-bibletext-dialog, get-translations,
 //   get-local-translations, get-local-translation-info, get-local-books, read-local-chapter, search-local-verses,
-//   fetch-passage, insert-passage, get-bible-downloads, get-bible-groups, install-bible-download, install-bible-file,
+//   fetch-passage (osis, translation, includeAttribution, customAttribution, referenceSlidePosition, includeHeading: a bare
+//   chapter is allowed; a chapter heading such as a psalm title goes above verse 1 in the same slide), insert-passage, get-bible-downloads, get-bible-groups, install-bible-download, install-bible-file,
 //   get-download-progress
 //   (the Bible Downloads page, bibles.html, opened by the button at the top right of the reader, read.html). HTTP routes live in api-server.js.
 // Network: HTTPS GET <bibleAPI>/data and <bibleAPI>/<ref>?translation=..., and
@@ -186,6 +187,14 @@ function stripScriptureFromPrefix(value = '') {
   return raw;
 }
 
+// "Psalm 3:1", "Psalm 3:1-2" (a verse that covers a range) or, for verse 0 (a chapter's heading), "Psalm 3".
+function verseRefLabel(book, chapter, verse, verseEnd) {
+  const v = Number(verse);
+  const label = v === 0 ? `${book} ${chapter}`
+    : (verseEnd && Number(verseEnd) > v ? `${book} ${chapter}:${v}-${verseEnd}` : `${book} ${chapter}:${v}`);
+  return label.trim();
+}
+
 function buildCanonicalReference(apiResponse) {
   const fallback = String(apiResponse?.reference || 'Unknown Reference').trim() || 'Unknown Reference';
   const verses = Array.isArray(apiResponse?.verses) ? apiResponse.verses : [];
@@ -199,12 +208,13 @@ function buildCanonicalReference(apiResponse) {
   const chap1 = Number(first.chapter);
   const chap2 = Number(last.chapter);
   const verse1 = Number(first.verse);
-  const verse2 = Number(last.verse);
+  const verse2 = Number(last.verseEnd || last.verse);
 
   if (!book1 || !Number.isFinite(chap1) || !Number.isFinite(verse1)) return fallback;
   if (!Number.isFinite(chap2) || !Number.isFinite(verse2)) return `${book1} ${chap1}:${verse1}`;
 
   if (book1 === book2 && chap1 === chap2) {
+    if (verse1 === 0 && verse2 === 0) return `${book1} ${chap1}`;
     if (verse1 === verse2) return `${book1} ${chap1}:${verse1}`;
     return `${book1} ${chap1}:${verse1}-${verse2}`;
   }
@@ -569,13 +579,13 @@ const bibleTextPlugin = {
     },
 
 
-    'fetch-passage': async (_event, { osis, translation, includeAttribution = true, customAttribution = '', referenceSlidePosition = 'end', translationLanguageCode = '' }) => {
+    'fetch-passage': async (_event, { osis, translation, includeAttribution = true, customAttribution = '', referenceSlidePosition = 'end', translationLanguageCode = '', includeHeading = true }) => {
       try {
         const customAttrib = String(customAttribution || '').trim();
         const referenceSlidePos = ['end', 'beginning', 'none'].includes(String(referenceSlidePosition || '').toLowerCase())
           ? String(referenceSlidePosition || '').toLowerCase()
           : 'end';
-        const res = await getPassageData(osis, translation, translationLanguageCode);
+        const res = await getPassageData(osis, translation, translationLanguageCode, { includeHeading: includeHeading !== false });
         if (!res.success) return { success: false, error: res.error };
         return { success: true, markdown: formatVersesMarkdown(res.data, includeAttribution, customAttrib, referenceSlidePos, res.scriptureFromPrefix) };
       } catch (err) {
@@ -637,6 +647,18 @@ async function fetchPassage(apiBase, osis, trans, scriptureFromPrefix = 'Scriptu
 // escaped here. (bibletext-live escapes for its own HTML, so this is not applied in getPassageData.)
 const escapeAngle = (value) => String(value ?? '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+// Verse text as markdown lines: escaped, [added words] as *italics*, one markdown line break between lines.
+function toMarkdownLines(raw) {
+  return escapeAngle(raw)
+    .replace(/\[/g, '*')             // Bible module italics markers: [text] -> *text*
+    .replace(/\]/g, '*')
+    .replace(/\r/g, '')               // remove carriage returns
+    .split('\n')                      // split into lines
+    .map(line => line.trim())         // remove all leading/trailing whitespace
+    .filter(line => line.length > 0)  // remove empty lines
+    .join('  \n');                    // Markdown double-space line break
+}
+
 function formatVersesMarkdown(apiResponse, includeAttribution = true, customAttribution = '', referenceSlidePosition = 'end', scriptureFromPrefix = 'Scripture from the') {
   if (!apiResponse) return '⚠️ No passage data.';
   const verses = apiResponse.verses || [];
@@ -650,22 +672,19 @@ function formatVersesMarkdown(apiResponse, includeAttribution = true, customAttr
 
   const body = verses.map(v => {
     // Normalize: strip leading/trailing spaces, preserve line breaks
-    const text = escapeAngle(v.text)
-      .replace(/\[/g, '*')             // Bible module italics markers: [text] -> *text*
-      .replace(/\]/g, '*')
-      .replace(/\r/g, '')               // remove carriage returns
-      .split('\n')                      // split into lines
-      .map(line => line.trim())         // remove all leading/trailing whitespace
-      .filter(line => line.length > 0)  // remove empty lines
-      .join('  \n');                    // Markdown double-space line break
+    const text = toMarkdownLines(v.text);
 
     // Build full verse reference
     const book = v.book_name || (ref.split(' ')[0] ?? '');
     const chap = v.chapter || (ref.match(/\d+/)?.[0] ?? '');
-    const verseRef = `${book} ${chap}:${v.verse}`.trim();
+    const verseRef = verseRefLabel(book, chap, v.verse, v.verseEnd);
+
+    // A chapter heading (a psalm title) goes on a line above verse 1, in the same slide.
+    const covers1 = Number(v.verse) <= 1 && Number(v.verseEnd || v.verse) >= 1;
+    const heading = covers1 && apiResponse.heading ? `*${toMarkdownLines(apiResponse.heading)}*  \n` : '';
 
     // Return formatted block — no blank line before reference
-    return `${text}  \n_${verseRef}_${copyright}`;
+    return `${heading}${text}  \n_${verseRef}_${copyright}`;
   }).join('\n\n---\n\n');
 
   const referenceSlide = `### ${escapeAngle(ref)}\n\n*${escapeAngle(referenceAttribution)}*` +
@@ -696,7 +715,7 @@ function humanRefToOsis(ref) {
 
 // Shared verse fetch used by both fetch-passage (markdown) and set-live-verse (HTML).
 // Returns { success, data, scriptureFromPrefix } or { success:false, error }.
-async function getPassageData(osis, translation, translationLanguageCode = '') {
+async function getPassageData(osis, translation, translationLanguageCode = '', { includeHeading = false } = {}) {
   await biblesReady;
   const cfg = AppCtx.plugins['bibletext'].getCfg();
   let resolvedTranslationLanguageCode = normalizeLanguageInfo(translationLanguageCode).languageCode;
@@ -715,7 +734,7 @@ async function getPassageData(osis, translation, translationLanguageCode = '') {
     }
     const scriptureFromPrefix = resolveScriptureFromPrefix(resolvedTranslationLanguageCode);
     const reference = osis.replace(/\./, ' ').replace(/\./, ':');
-    const result = localBibles.getVerse(localBible.id, reference);
+    const result = localBibles.getVerse(localBible.id, reference, { includeHeading });
     if (result.error) return { success: false, error: result.error };
 
     let copyright = `\n\n:ATTRIB:${scriptureFromPrefix} ${localBible.name}`;
@@ -727,8 +746,10 @@ async function getPassageData(osis, translation, translationLanguageCode = '') {
         book_name: result.book,
         chapter: result.chapter,
         verse: v.num,
+        verseEnd: v.end,
         text: v.text
       })),
+      ...(result.heading ? { heading: result.heading } : {}),
       reference,
       translation_name: localBible.name,
       translation_id: localBible.info.identifier,
@@ -753,5 +774,6 @@ bibleTextPlugin.getPassageData = getPassageData;
 bibleTextPlugin.reloadBibles = reloadBibles; // used by lib/firstRunBibles.js after the setup's downloads
 bibleTextPlugin.humanRefToOsis = humanRefToOsis;
 bibleTextPlugin.buildCanonicalReference = buildCanonicalReference;
+bibleTextPlugin.verseRefLabel = verseRefLabel;
 
 module.exports = bibleTextPlugin;
