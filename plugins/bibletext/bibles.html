@@ -43,6 +43,30 @@
     .bible-dl-root .status.ok { color: #6fcf8e; }
     .bible-dl-root .status.error { color: #ff8a80; }
     .bible-dl-root progress { width: 100%; max-width: 46rem; margin-top: 0.6rem; }
+    .bible-dl-root .lib-section { margin: 1.1rem 0 0.3rem; font-size: 0.95rem; color: #9fc6ff; }
+    .bible-dl-root .lib-cat { border: 1px solid #2a2d35; border-radius: 6px; margin: 0.6rem 0; background: #16181d; }
+    .bible-dl-root .lib-cat-head { display: flex; align-items: center; gap: 0.8rem; padding: 0.55rem 0.8rem; }
+    .bible-dl-root .lib-cat-head h4 { flex: 1; margin: 0; font-size: 1rem; }
+    .bible-dl-root .lib-cat-head button { padding: 0.35rem 0.8rem; white-space: nowrap; }
+    .bible-dl-root .lib-cat details { border-top: 1px solid #2a2d35; }
+    .bible-dl-root .lib-cat summary { cursor: pointer; padding: 0.4rem 0.8rem; color: #aaa; font-size: 0.88rem; }
+    .bible-dl-root .lib-cat details[open] summary { color: #ddd; }
+    .bible-dl-root .lib-cat .lib-rows { padding: 0 0.8rem 0.4rem; }
+    .bible-dl-root .lib-cat .lib-row:first-child { border-top: none; }
+    .bible-dl-root .inst-note { color: #aaa; font-size: 0.82rem; white-space: nowrap; }
+    .bible-dl-root .inst-warn { background: #b3261e; }
+    .bible-dl-root .lib-all { display: flex; align-items: center; gap: 0.8rem; margin: 0.8rem 0 0.4rem; }
+    .bible-dl-root .lib-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.4rem 0; border-top: 1px solid #2a2d35; }
+    .bible-dl-root .lib-row .lib-text { flex: 1; min-width: 0; }
+    .bible-dl-root .lib-row .lib-title { font-weight: 600; overflow-wrap: anywhere; }
+    .bible-dl-root .lib-row .lib-meta { color: #aaa; font-size: 0.82rem; }
+    .bible-dl-root .lib-row button { padding: 0.3rem 0.8rem; white-space: nowrap; }
+    .bible-dl-root .lib-row .lib-done { color: #6fcf8e; font-size: 0.9rem; white-space: nowrap; }
+    .bible-dl-root .lib-row.rtl .lib-title { direction: rtl; text-align: left; }
+    .bible-dl-root input[type="search"] {
+      width: 100%; box-sizing: border-box; padding: 0.45rem; background: #222; color: #eee;
+      border: 1px solid #555; border-radius: 4px; margin: 0.5rem 0;
+    }
   </style>
   <link rel="stylesheet" href="/admin/sidebar.css" />
 </head>
@@ -51,15 +75,29 @@
   <h2>📥 <span data-translate>Bible Downloads</span></h2>
   <p class="lead" data-translate>REVELation includes the King James Version. More translations can be downloaded here and are saved on this computer.</p>
 
-  <div class="card" data-offer="collection">
-    <h3 data-translate>Bible Collection</h3>
-    <p data-translate>Download translations from the REVELation Bible collection. Choose which languages you want:</p>
-    <div class="groups"></div>
-    <div class="row">
-      <button type="button" data-action="download" data-translate>Download Selected Bibles</button>
-      <span class="status" role="status" aria-live="polite"></span>
+  <div class="card" id="libraryCard">
+    <h3 data-translate>Bible Library</h3>
+    <p data-translate>Download Bibles straight from eBible.org, in over a thousand languages. They are saved on this computer, and the newest copy can be downloaded again here at any time. Our recommended Bibles come first.</p>
+    <div class="lib-all">
+      <button type="button" id="downloadAllBtn" data-translate>Download All Recommended</button>
+      <span class="status" id="libraryStatus" role="status" aria-live="polite"></span>
     </div>
-    <progress max="100" hidden></progress>
+    <progress id="libraryProgress" max="100" hidden></progress>
+    <div id="libraryBody"><span data-translate>Loading…</span></div>
+    <div class="row">
+      <button type="button" class="link" id="libraryRefresh" data-translate>Refresh list</button>
+    </div>
+  </div>
+
+  <div class="card" id="installedCard">
+    <h3 data-translate>Installed Bibles</h3>
+    <p data-translate>The Bibles on this computer. Remove the ones you no longer need; Bibles from the library can be downloaded again later.</p>
+    <div id="installedBody"><span data-translate>Loading…</span></div>
+    <div class="row">
+      <button type="button" id="rebuildBtn" data-translate>Rebuild caches</button>
+      <span class="status" id="installedStatus" role="status" aria-live="polite"></span>
+    </div>
+    <p class="small" data-translate>Rebuilding deletes the reading caches and builds them again from the Bibles' files. It fixes a Bible that will not open or shows old text; nothing is downloaded or removed.</p>
   </div>
 
   <div class="card" data-offer="net">

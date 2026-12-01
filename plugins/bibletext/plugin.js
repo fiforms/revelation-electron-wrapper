@@ -10,14 +10,15 @@
 // IPC (pluginTrigger('bibletext', <name>)): open-bibletext-dialog, get-translations,
 //   get-local-translations, get-local-translation-info, get-local-books, read-local-chapter, search-local-verses,
 //   fetch-passage (osis, translation, includeAttribution, customAttribution, referenceSlidePosition, includeHeading: a bare
-//   chapter is allowed; a chapter heading such as a psalm title goes above verse 1 in the same slide), insert-passage, get-bible-downloads, get-bible-groups, install-bible-download, install-bible-file,
-//   get-download-progress
+//   chapter is allowed; a chapter heading such as a psalm title goes above verse 1 in the same slide), insert-passage, get-bible-downloads, install-bible-download, install-bible-file,
+//   get-download-progress, get-ebible-library, get-installed-bibles, remove-bible, rebuild-bible-caches
 //   (the Bible Downloads page, bibles.html, opened by the button at the top right of the reader, read.html). HTTP routes live in api-server.js.
 // Network: HTTPS GET <bibleAPI>/data and <bibleAPI>/<ref>?translation=..., and
 //   https://api.esv.org/v3/passage/text/ (Authorization: Token <esvApiKey>).
-//   Bible downloads (only when the user asks): pastordaniel.net manifest and eBible.org NET USFM, see bibleDownloader.js.
-// Files: reads plugins/bibletext/bibles/*.xml|.xml.gz|.json (the Bibles bundled with the app: just the KJV in
-//   a release build) and <userData>/bibles/ (downloads, bibleDownloader.js) via localbiblemanager.js;
+//   Bible downloads (only when the user asks): the eBible.org catalog and USFM zips, Door43's unfoldingWord releases, the
+//   pastordaniel.net manifest and the NET USFM, see bibleDownloader.js and ebibleCatalog.js.
+// Files: reads plugins/bibletext/bibles/*.xml|.xml.gz|.usfm.zip (sources; the .json files beside them are caches built from them)
+//   (the Bibles bundled with the app: just the KJV in a release build) and <userData>/bibles/ (downloads, bibleDownloader.js) via localbiblemanager.js;
 //   appends passage markdown to <presentationsDir>/<slug>/<mdFile>.
 const { app, BrowserWindow, dialog } = require('electron');
 const path = require('path');
@@ -33,8 +34,10 @@ let biblesReady = Promise.resolve();
 
 const ISO3_TO_ISO2 = {
   ara: 'ar',
+  arb: 'ar',
   ces: 'cs',
   chi: 'zh',
+  cmn: 'zh',
   cze: 'cs',
   deu: 'de',
   dut: 'nl',
@@ -46,6 +49,7 @@ const ISO3_TO_ISO2 = {
   ger: 'de',
   gre: 'el',
   heb: 'he',
+  hbo: 'he',
   hin: 'hi',
   hun: 'hu',
   ita: 'it',
@@ -54,6 +58,7 @@ const ISO3_TO_ISO2 = {
   lat: 'la',
   nld: 'nl',
   nor: 'no',
+  pes: 'fa',
   pol: 'pl',
   por: 'pt',
   ron: 'ro',
@@ -241,6 +246,8 @@ function getLocalTranslationsOnly() {
   const localList = localBibles.biblelist || [];
   const translations = localList.map(b => {
     const lang = normalizeLanguageInfo(b?.info?.language);
+    // eBible Bibles come in ~1,000 languages; their metadata carries the language's English name for the label.
+    if (b?.info?.languageName) lang.languageLabel = String(b.info.languageName);
     return {
       id: `${b.info.identifier.toUpperCase()}.local`,
       name: `${b.name} [${b.info.identifier.toUpperCase()}.local] (${lang.languageLabel})`,
@@ -269,6 +276,13 @@ function getLocalTranslationsOnly() {
 // The bundled Bibles (plugin folder) plus the user's downloads (<userData>/bibles); see bibleDownloader.js.
 const bundledDir = () => bibleDownloader.bundledBiblesDir(AppCtx.config.pluginFolder);
 const userDir = () => bibleDownloader.userBiblesDir(app.getPath('userData'));
+const fileSize = (file) => {
+  try {
+    return fs.statSync(file).size;
+  } catch (_err) {
+    return 0;
+  }
+};
 
 // (Re)loads the local Bible list; the promise is kept in biblesReady so readers wait for it.
 function reloadBibles() {
@@ -332,6 +346,7 @@ const bibleTextPlugin = {
       // Step 1 — Convert local bibles to the same format
       const localTranslations = localList.map(b => {
         const lang = normalizeLanguageInfo(b?.info?.language);
+        if (b?.info?.languageName) lang.languageLabel = String(b.info.languageName);
         return {
           id: `${b.info.identifier.toUpperCase()}.local`,
           name: `${b.name} [${b.info.identifier.toUpperCase()}.local] (${lang.languageLabel})`,
@@ -431,28 +446,85 @@ const bibleTextPlugin = {
       };
     },
 
-    // The language groups the collection offers, which are already installed, and which to tick first.
-    'get-bible-groups': async () => {
+    // The Bibles in the user's Bibles folder (and the bundled ones, which cannot be removed), for the Installed Bibles card:
+    // { file (the source's name, what remove-bible takes), name, identifier, language, size, removable, ebibleId, loaded }.
+    // A source the loader skipped (a second file with an identifier already in use) is listed too, loaded: false, so it can be removed.
+    'get-installed-bibles': async () => {
+      await biblesReady;
+      const mine = path.resolve(userDir());
+      const bibles = localBibles.biblelist.map((b) => ({
+        file: b.file,
+        name: b.name,
+        identifier: String(b.info?.identifier || b.id || ''),
+        language: String(b.info?.languageName || normalizeLanguageInfo(b.info?.language).languageLabel || ''),
+        size: fileSize(path.join(b.dir, b.file)),
+        removable: path.resolve(b.dir) === mine,
+        ebibleId: String(b.info?.ebibleId || ''),
+        loaded: true
+      }));
+      const known = new Set(localBibles.biblelist.filter((b) => path.resolve(b.dir) === mine).map((b) => b.file));
+      let files = [];
       try {
-        const groups = await bibleDownloader.getCollectionGroups({
-          skipNames: bibleDownloader.listBibleBaseNames(bundledDir()),
-          destDir: userDir()
-        });
-        return {
-          success: true,
-          groups,
-          defaults: bibleDownloader.defaultGroups(AppCtx.config.language)
-        };
+        files = fs.readdirSync(mine).filter((f) => /\.(?:xml(?:\.gz)?|usfm\.zip)$/i.test(f) && !known.has(f));
+      } catch (_err) {
+        files = [];
+      }
+      for (const f of files) {
+        bibles.push({ file: f, name: f.replace(/\.(?:xml(?:\.gz)?|usfm\.zip)$/i, ''), identifier: '', language: '', size: fileSize(path.join(mine, f)), removable: true, ebibleId: '', loaded: false });
+      }
+      bibles.sort((a, b) => a.name.localeCompare(b.name));
+      return { success: true, bibles };
+    },
+
+    // Remove one downloaded Bible (its file, metadata and caches) and reload the list. `file` comes from get-installed-bibles.
+    'remove-bible': async (_event, { file } = {}) => {
+      if (bibleDownloader.getProgress().running) return { success: false, error: 'A Bible download is running. Try again when it has finished.' };
+      try {
+        await biblesReady;
+        bibleDownloader.removeInstalledBible({ destDir: userDir(), file });
+        await reloadBibles();
+        return { success: true };
+      } catch (err) {
+        AppCtx.error(`[bibletext] Removing a Bible failed: ${err.message}`);
+        return { success: false, error: err.message };
+      }
+    },
+
+    // Delete every cache and build them again from the Bibles' source files (a troubleshooting button; nothing is downloaded).
+    'rebuild-bible-caches': async () => {
+      if (bibleDownloader.getProgress().running) return { success: false, error: 'A Bible download is running. Try again when it has finished.' };
+      try {
+        await biblesReady;
+        biblesReady = Promise.resolve(localBibles.rebuildCaches([bundledDir(), userDir()], { cacheDir: userDir() }))
+          .catch((err) => { AppCtx.error(`[bibletext] Rebuilding the caches failed: ${err.message}`); });
+        await biblesReady;
+        return { success: true, bibles: localBibles.biblelist.length };
       } catch (err) {
         return { success: false, error: err.message };
       }
     },
 
-    'install-bible-download': async (_event, { id, groups } = {}) => {
+    // The eBible library for the Library card: the recommended Bibles first (with English labels, by section), every other
+    // Bible eBible lets us offer, and which are installed or outdated. force re-downloads the catalog instead of using the cache.
+    'get-ebible-library': async (_event, { force } = {}) => {
+      try {
+        const library = await bibleDownloader.getEbibleLibrary({ destDir: userDir(), ebible: { force: !!force } });
+        return { success: true, ...library };
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
+    },
+
+    // id: "recommended" (categories: language category ids, omitted for all of them), "ebible" (translationId: one Bible from the
+    // library) or "net". ("collection" with groups is the first-run setup's.)
+    'install-bible-download': async (_event, { id, groups, categories, translationId } = {}) => {
       try {
         await bibleDownloader.install(String(id || ''), {
           destDir: userDir(),
           groups,
+          categories,
+          translationId,
+          ebible: true,
           skipNames: bibleDownloader.listBibleBaseNames(bundledDir()),
           log: (message) => AppCtx.log(`[bibletext] ${message}`)
         });
@@ -473,7 +545,10 @@ const bibleTextPlugin = {
       const picked = await dialog.showOpenDialog(parent, {
         title: tr('Install XML Bible Module'),
         properties: ['openFile'],
-        filters: [{ name: tr('Bible modules (XML)'), extensions: ['xml', 'gz'] }]
+        filters: [
+          { name: tr('Bible modules (XML)'), extensions: ['xml', 'gz'] },
+          { name: tr('USFM zip'), extensions: ['zip'] }
+        ]
       });
       if (picked.canceled || !picked.filePaths || !picked.filePaths[0]) return { success: false, canceled: true };
       try {
@@ -481,7 +556,7 @@ const bibleTextPlugin = {
         const result = await bibleDownloader.installBibleFile({
           srcPath: picked.filePaths[0],
           destDir: userDir(),
-          existing: localBibles.biblelist.map((b) => ({ identifier: b.info.identifier, base: path.basename(b.path, '.json') }))
+          existing: localBibles.biblelist.map((b) => ({ identifier: b.info.identifier, base: b.base }))
         });
         await reloadBibles();
         return { success: true, name: result.name, identifier: result.identifier, books: result.books, verses: result.verses };
@@ -724,7 +799,7 @@ async function getPassageData(osis, translation, translationLanguageCode = '', {
   let localBible = false;
   if (t.endsWith('.local')) {
     t = t.slice(0, -6);
-    localBible = localBibles.biblelist.find(b => b.info.identifier.toLowerCase() === t);
+    localBible = localBibles.getInfo(t);
     if (!localBible) return { success: false, error: `Local Bible "${t}" not found.` };
   }
 

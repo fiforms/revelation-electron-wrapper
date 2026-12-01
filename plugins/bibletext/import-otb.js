@@ -2,6 +2,8 @@
 // Converts the Open Translation Bible (https://github.com/OpenTranslationBible/open-bible,
 // CC BY-SA 4.0) per-chapter JSON files into Zefania XMLBIBLE files that
 // localbiblemanager.js can load from ./bibles/ (it builds the .json cache itself).
+// Only needed for the languages eBible has no Bible for (fi-FI, is-IS, nb-NO): every other Open Translation Bible is
+// hidden by the app (ebibleCatalog.isSupersededBase) because eBible's USFM Bibles replace it.
 //
 // Usage:
 //   node import-otb.js <path-to-open-bible-checkout> [--lang fr-FR,de-DE] [--out ./bibles]
