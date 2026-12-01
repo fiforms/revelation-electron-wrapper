@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const archiver = require('archiver');
+const { newZipArchive } = require('../lib/zipWriter');
 const { installElectronStub } = require('./helpers/electron-stub');
 
 installElectronStub();
@@ -217,9 +217,9 @@ test('installCollection refuses https-only downgrade and an empty manifest', asy
   fs.rmSync(dest, { recursive: true, force: true });
 });
 
-function zipBuffer(entries) {
+async function zipBuffer(entries) {
+  const archive = await newZipArchive({});
   return new Promise((resolve, reject) => {
-    const archive = archiver('zip');
     const chunks = [];
     archive.on('data', (c) => chunks.push(c));
     archive.on('end', () => resolve(Buffer.concat(chunks)));

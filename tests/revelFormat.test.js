@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const archiver = require('archiver');
+const { writeZipFile } = require('../lib/zipWriter');
 const rf = require('../lib/revelFormat');
 const { tmpDir } = require('./helpers/paths');
 const { rawZip } = require('./helpers/raw-zip');
@@ -84,15 +84,7 @@ test('sanitizeSvg refuses non-SVG and multi-root input', () => {
 });
 
 function makeZip(zipPath, entries) {
-  return new Promise((resolve, reject) => {
-    const out = fs.createWriteStream(zipPath);
-    const zip = archiver('zip');
-    out.on('close', resolve);
-    zip.on('error', reject);
-    zip.pipe(out);
-    for (const [name, content] of entries) zip.append(content, { name });
-    zip.finalize();
-  });
+  return writeZipFile(zipPath, (zip) => { for (const [name, content] of entries) zip.append(content, { name }); });
 }
 
 test('planRevelContents omits prohibited, hidden and temp files and sanitizes SVG', () => {
