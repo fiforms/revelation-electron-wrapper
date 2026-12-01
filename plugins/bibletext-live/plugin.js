@@ -49,7 +49,7 @@ function buildLiveVerseHtml(core, data) {
       .replace(/\]/g, '</em>');
     const book = v.book_name || (ref.split(' ')[0] ?? '');
     const chap = v.chapter || (ref.match(/\d+/)?.[0] ?? '');
-    const verseRef = `${book} ${chap}:${v.verse}`.trim();
+    const verseRef = core.verseRefLabel(book, chap, v.verse, v.verseEnd);
     return `<p class="bibletext-live-verse">${escaped} <span class="bibletext-live-ref"><em>${escapeHTML(verseRef)}</em>${abbrHtml}</span></p>`;
   }).join('');
 

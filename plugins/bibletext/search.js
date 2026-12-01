@@ -26,11 +26,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const attributionSelect = document.getElementById('attribution');
   const referenceSlideSelect = document.getElementById('referenceSlide');
   const customAttributionInput = document.getElementById('customAttribution');
+  const includeHeadingInput = document.getElementById('includeHeading');
+  const headingOption = document.getElementById('headingOption');
   const langSelect = document.getElementById('lang');
   const sourceSelect = document.getElementById('source');
   const transSelect = document.getElementById('trans');
   const attributionPrefKey = 'bibletext.attributionPreference';
   const referenceSlidePrefKey = 'bibletext.referenceSlidePreference';
+  const includeHeadingPrefKey = 'bibletext.includeHeadingPreference';
   const customAttributionPrefKey = 'bibletext.customAttributionByTranslation';
   ref.placeholder = t('Enter reference');
   preview.placeholder = t('Preview will appear here...');
@@ -86,6 +89,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     translation: transSelect.value,
     attribution: attributionSelect.value,
     referenceSlide: referenceSlideSelect.value,
+    includeHeading: includeHeadingInput.checked,
     customAttribution: customAttributionInput.value.trim()
   });
   const getCurrentTranslationKey = () => String(transSelect.value || '').trim().toUpperCase();
@@ -132,6 +136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       transSelect.innerHTML = `<option value="">${escapeHtml(t('No translations available for this language'))}</option>`;
       transSelect.disabled = true;
       restoreCustomAttributionForCurrentTranslation();
+      updateHeadingOption();
       return;
     }
 
@@ -141,6 +146,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       .join('');
     transSelect.selectedIndex = 0;
     restoreCustomAttributionForCurrentTranslation();
+    updateHeadingOption();
   };
 
   const renderLanguageOptions = () => {
@@ -274,6 +280,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     lastFetchedSignature = null;
   };
+  // Remembered like the other options, on by default. Only local Bibles have headings (the online sources do not send them).
+  try {
+    includeHeadingInput.checked = localStorage.getItem(includeHeadingPrefKey) !== 'off';
+  } catch (_err) {
+    // Ignore storage access issues and fall back to default.
+  }
+  function updateHeadingOption() {
+    const selected = allTranslations.find(item => item.id === transSelect.value);
+    const available = !selected || selected.source === 'local';
+    includeHeadingInput.disabled = !available;
+    headingOption.classList.toggle('disabled', !available);
+  }
+  includeHeadingInput.onchange = () => {
+    try {
+      localStorage.setItem(includeHeadingPrefKey, includeHeadingInput.checked ? 'on' : 'off');
+    } catch (_err) {
+      // Ignore storage access issues.
+    }
+    lastFetchedSignature = null;
+  };
   customAttributionInput.oninput = () => {
     const key = getCurrentTranslationKey();
     if (!key) return;
@@ -296,8 +322,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   sourceSelect.onchange = rerenderFilteredTranslations;
   transSelect.onchange = () => {
     restoreCustomAttributionForCurrentTranslation();
+    updateHeadingOption();
     lastFetchedSignature = null;
   };
+  updateHeadingOption();
 
   // Focus reference input when the dialog opens for fast keyboard flow.
   setTimeout(() => {
@@ -322,6 +350,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         translationLanguageCode: selectedTranslation?.languageCode || '',
         includeAttribution: attributionSelect.value !== 'off',
         referenceSlidePosition: referenceSlideSelect.value,
+        includeHeading: includeHeadingInput.checked,
         customAttribution: customAttributionInput.value.trim()
       });
       if (result.success) {

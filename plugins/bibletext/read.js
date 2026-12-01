@@ -347,10 +347,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const presentTitle = `${esc(t('Present this verse'))} (Alt+Enter)`;
     chapterText.innerHTML = verses
       .map(v => {
+        // Verse 0 is the chapter's heading (a psalm title): shown on its own line, with no number and nothing to present.
+        if (Number(v.num) === 0) return `<span class="verse-heading" data-verse="0">${esc(v.text)}</span>`;
+        const numLabel = v.end ? `${v.num}-${v.end}` : String(v.num);
         const presentButton = liveEnabled
           ? `<button type="button" class="verse-present" data-present-verse="${v.num}" title="${presentTitle}">▶</button>`
           : '';
-        return `<span class="verse" data-verse="${v.num}">${presentButton}<span class="verse-num">${v.num}</span>${esc(v.text)}</span>`;
+        return `<span class="verse" data-verse="${v.num}">${presentButton}<span class="verse-num">${esc(numLabel)}</span>${esc(v.text)}</span>`;
       })
       .join('');
   };
@@ -373,7 +376,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     chapterText.innerHTML = matches
       .map((m) => {
-        const ref = `${m.book} ${m.chapter}:${m.verse}`;
+        const ref = Number(m.verse) === 0 ? `${m.book} ${m.chapter}` : `${m.book} ${m.chapter}:${m.verse}${m.verseEnd ? `-${m.verseEnd}` : ''}`;
         return `<span class="verse"><a href="#" class="verse-ref-link" data-book="${esc(m.book)}" data-chapter="${m.chapter}" data-verse="${m.verse}">${esc(ref)}</a>${esc(m.text)}</span>`;
       })
       .join('');

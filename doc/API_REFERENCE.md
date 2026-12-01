@@ -501,10 +501,10 @@ Use this API to retrieve Bible passages and translations. On first use, prompt t
 
 | Endpoint | Parameters | Description |
 |---|---|---|
-| `GET /api/bibletext/passage` | `ref` (required), `translation` (default: `KJV.local`), `attribution` (`true`/`false`), `lang` | Returns Bible passage as `text/plain` markdown for the given reference (e.g. `ref=John+3:16`) |
+| `GET /api/bibletext/passage` | `ref` (required), `translation` (default: `KJV.local`), `attribution` (`true`/`false`), `heading` (`true`/`false`, default `true`), `lang` | Returns Bible passage as `text/plain` markdown for the given reference (e.g. `ref=John+3:16`, or a whole chapter, `ref=Psalm+3`). `heading` puts a chapter heading (a psalm title) on a line above verse 1 |
 | `GET /api/bibletext/translations` | — | Returns a YAML list of available local translations |
 | `GET /api/bibletext/books` | `translation` (required) | Returns the book list for the given translation |
-| `GET /api/bibletext/chapter` | `translation`, `book`, `chapter` (all required) | Returns all verses for a given chapter |
+| `GET /api/bibletext/chapter` | `translation`, `book`, `chapter` (all required) | Returns all verses for a given chapter. A chapter heading (a psalm title) is the entry with `num: 0`; a verse that covers a range has `end` |
 | `GET /api/bibletext/search` | `translation`, `query` (required), `maxResults` (default: `20`) | Full-text search of verses in the given translation |
 
 ---

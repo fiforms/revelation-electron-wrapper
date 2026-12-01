@@ -10,6 +10,10 @@ plugins/plugins.json
 plugins/bibletext/bibles/*.xml
 plugins/bibletext/bibles/*.xml.gz
 plugins/bibletext/bibles/*.json
+plugins/bibletext/bibles/*.json.gz
+plugins/bibletext/bibles/*.runs/
+plugins/bibletext/bibles/*.usfm.zip
+plugins/bibletext/bibles/*.info.json
 plugins/mediafx/gallery/*.mp4
 plugins/mediafx/gallery/*.jpg
 !plugins/mediafx/gallery/demo_base.jpg

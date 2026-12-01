@@ -16,6 +16,9 @@
     .filters-row { display:flex; gap:0.75rem; margin-top:1rem; }
     .filter-field { flex:1; min-width:0; }
     .filter-field label { margin-top:0; margin-bottom:0.35rem; }
+    .heading-option { display:flex; align-items:center; gap:0.5rem; margin-top:1rem; }
+    .heading-option input { width:auto; margin:0; }
+    .heading-option.disabled { opacity:0.55; }
     .custom-attrib { margin-top:1rem; }
     .custom-attrib label { margin-top:0; margin-bottom:0.35rem; }
     @media (max-width: 760px) {
@@ -30,7 +33,7 @@
   <h2>📖 <span data-translate>Insert Bible Passage</span></h2>
   <div class="top-row">
     <div class="reference-field">
-      <label for="ref" data-translate>Reference (e.g. John 3:16-18)</label>
+      <label for="ref" data-translate>Reference (e.g. John 3:16-18, or Psalm 3 for the whole chapter)</label>
       <input id="ref" placeholder="Enter reference" />
     </div>
     <div class="attribution-field">
@@ -56,6 +59,10 @@
       <select id="trans"></select>
     </div>
   </div>
+  <label class="heading-option" id="headingOption" for="includeHeading">
+    <input type="checkbox" id="includeHeading" checked />
+    <span data-translate>Include heading above verse 1 (e.g. a psalm title)</span>
+  </label>
   <div class="custom-attrib">
     <label for="customAttribution" data-translate>Custom Attribution (optional)</label>
     <input id="customAttribution" data-translate-placeholder placeholder="Type custom attribution for this translation" />
