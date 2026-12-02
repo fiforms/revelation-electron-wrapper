@@ -2,16 +2,16 @@
 // macOS), named for its platform and architecture — see popplerpdf-payload.js.
 const fs = require('fs');
 const path = require('path');
-const archiver = require('archiver');
+const { newZipArchive } = require('../lib/zipWriter');
 const { popplerPluginDir, detectPopplerPayload, popplerPluginZipName } = require('./popplerpdf-payload');
 
 const rootDir = path.resolve(__dirname, '..');
 
-function zipDirectory(sourceDir, destinationZip) {
+async function zipDirectory(sourceDir, destinationZip) {
+  const archive = await newZipArchive();
   return new Promise((resolve, reject) => {
     fs.mkdirSync(path.dirname(destinationZip), { recursive: true });
     const output = fs.createWriteStream(destinationZip);
-    const archive = archiver('zip', { zlib: { level: 9 } });
 
     output.on('close', () => resolve(archive.pointer()));
     output.on('error', reject);

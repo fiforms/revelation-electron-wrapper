@@ -6,7 +6,7 @@
 // prepackage.js later copies the zip into dist/ for release.
 const fs = require('fs');
 const path = require('path');
-const archiver = require('archiver');
+const { newZipArchive } = require('../lib/zipWriter');
 const { readPluginVersion, buildZipFilename } = require('./lib/wp-plugin');
 
 const rootDir = path.resolve(__dirname, '..');
@@ -40,7 +40,8 @@ function addDirectoryToArchive(archive, sourceDir, archivePrefix, relativeDir = 
   }
 }
 
-function buildPluginZip() {
+async function buildPluginZip() {
+  const archive = await newZipArchive();
   return new Promise((resolve, reject) => {
     if (!fs.existsSync(pluginRoot)) {
       reject(new Error(`Plugin directory not found: ${pluginRoot}`));
@@ -59,7 +60,6 @@ function buildPluginZip() {
     }
 
     const output = fs.createWriteStream(zipPath);
-    const archive = archiver('zip', { zlib: { level: 9 } });
 
     output.on('close', () => resolve({ zipPath, version }));
     output.on('error', reject);
