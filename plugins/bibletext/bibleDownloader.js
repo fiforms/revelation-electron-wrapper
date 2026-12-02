@@ -383,7 +383,9 @@ async function installUsfmZip({ destDir, workDir = os.tmpdir(), url, label, file
     fs.writeFileSync(path.join(destDir, infoFile), JSON.stringify(withSource, null, 2), 'utf8');
     fs.copyFileSync(zipPath, `${dest}.part`);
     fs.renameSync(`${dest}.part`, dest);
-    for (const old of legacyFiles) fs.rmSync(path.join(destDir, old), { recursive: true, force: true });
+    // macOS and Windows filesystems ignore case: a superseded "ULT.usfm.zip" is the file just written as "ult.usfm.zip".
+    const keep = new Set([file, infoFile].map((n) => n.toLowerCase()));
+    for (const old of legacyFiles.filter((n) => !keep.has(n.toLowerCase()))) fs.rmSync(path.join(destDir, old), { recursive: true, force: true });
     return { file: dest, verseCount };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
