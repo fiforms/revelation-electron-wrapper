@@ -1,5 +1,81 @@
 # CHANGELOG
 
+# REVELation Snapshots Presenter 1.0.16
+
+*There was no 1.0.15 release. Everything developed under 1.0.15 ships here.*
+
+## New
+
+* **Add Media is now part of core.** It no longer lives in a plugin, so the
+  builder's media buttons, drag-and-drop, PDF/PowerPoint import and the Import
+  Presentation page keep working when plugins are disabled. The builder gets an
+  **Insert Media** lightbox. Plugins can contribute media sources through
+  `getMediaCreators`, and use `openDialogWindow` and the Poppler providers.
+* **eBible library in Bible Text.** Browse eBible.org's catalog (about 1,300
+  Bibles in about 1,000 languages), install recommended Bibles by language
+  group, and add unfoldingWord's ULT/UST (Door43) and the Open Translation
+  Bibles for Finnish, Icelandic and Norwegian. Installed Bibles can be managed
+  (including removal). Each Bible is downloaded to your disk; nothing is
+  redistributed.
+* **Bible sources keep their detail.** Bibles are kept as USFM zips and read for
+  verse numbers (ranges, gaps), paragraphs and word tags. Psalm titles appear
+  above verse 1, and whole-chapter references are accepted. A **Copyright**
+  button shows a Bible's own rights information. New Septuagint (Swete) and
+  deuterocanon support; **Install XML Bible Module** and a language-grouped
+  download list.
+* **KJV is eBible's 1769 text with Strong's numbers**, and it is the only Bible
+  bundled with the app. Release builds ship Bible sources, not caches.
+* **Browser cache size setting** (Settings, Folders & Paths: automatic, 512 MB
+  to 8 GB) with a **Clear cache** button and a "currently using" readout.
+* **Illuminated theme.**
+* **Static-IP peering.** Followers reach a master by a verified IP address
+  instead of its `.local` name, and the master picks its LAN address from the
+  default route. This fixes blank presentation windows and images failing with
+  `ERR_NAME_NOT_RESOLVED` on networks with unreliable multicast.
+* **macOS:** Settings reminds you to turn on "Displays have separate Spaces".
+* **Electron 45.3.4.**
+
+## Fixes
+
+* **Plugins failing to load in packaged builds** ("Cannot find module
+  ...\lib\pathSafety"): addmedia, adventisthymns, bibletext, compactor, hymnary,
+  mdvalidate, mediafx and immich showed as unchecked in Settings.
+* **Video and media performance:** media is served with real `Cache-Control`
+  lifetimes (one year, immutable, for the shared `_media` library; one hour for
+  media beside a presentation), so Chromium stops revalidating on every seek or
+  loop.
+* **Theme backgrounds:** patterned themes paint their pattern on each slide
+  background layer, so it no longer shows through crossfades between image and
+  video backgrounds; the pattern stays static between plain slides; the Style
+  Editor background overrides a theme pattern.
+* **macOS:** a port held by another app (for example Bitfocus Companion) is now
+  detected, so the port fallback triggers.
+* **Bible Text:** the just-installed ULT/UST is no longer deleted on
+  case-insensitive filesystems.
+* **mediafx:** fixed the Posterize effect and the Opus/Vorbis audio encoders.
+* **Security:** fixed CodeQL alerts (a double-unescape in `make-manifest`;
+  prototype-key guard in the chart block). `.revel` SVG sanitizing keeps
+  embedded `data:` fonts and returns untouched SVGs byte for byte. PDF import
+  validates renderer folder names and refuses the read-only opened `.revel`.
+
+## PopplerPDF plugin
+
+* Poppler **26.11** on macOS (Apple Silicon and Intel). Windows stays on the
+  upstream 26.09 build, which is the newest available. The plugin requires
+  REVELation 1.0.16.
+
+## Build and dependencies
+
+* **ffmpeg:** new scripts to build a static, RIST-capable ffmpeg for macOS and
+  Windows (`npm run build:ffmpeg-*`), a GitHub Action for the macOS builds, and
+  a Poppler-only macOS Action that prints the plugin zips' SHA-256. Dependency
+  pins refreshed (opus 1.6.1, libvpx v1.17.0, libaom v3.15.3, librist v0.2.20,
+  mbedtls 3.6.8, ogg 1.3.6).
+* **Dependencies:** archiver 8 behind a shared `lib/zipWriter` helper; `ws`
+  8.23.1; overrides move `tar` to 8 and archiver's `readdir-glob` to 4.
+  `npm audit` reports no runtime vulnerabilities.
+* CI workflows moved to Node 24 action versions.
+
 # REVELation Snapshots Presenter 1.0.14
 
 *There was no 1.0.13 release. Everything developed under 1.0.13 ships here.*
