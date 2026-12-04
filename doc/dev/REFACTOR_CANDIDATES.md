@@ -174,7 +174,7 @@ predictable names in `os.tmpdir()`.
 
 ## 10. Peer / sync
 
-- `pickPeerHost` duplicated in `peerPairing.js` and `mdnsManager.js`; peer base-URL construction repeated in `peerPairing`, `mdnsManager`, `peerCommandClient`.
+- Peer base-URL construction (`${protocol}://${host}:${port}`) repeated in `peerPairing`, `mdnsManager`, `peerCommandClient`.
 - `plugins/wordpress_publish/plugin.js publishPresentationToSite` (~200 lines) hard-codes WordPress transport while `presentationSyncPlan`/`presentationSyncPeers` are generic (`kind: 'wordpress'|'url'`). If another transport is planned, split `pullPresentationFile / uploadPresentationFile / commit` behind an interface. Not a defect today.
 - `wordpress_publish` `pair-site` and `pair-status` build the same pairing record twice → `buildPairingRecord`.
 
