@@ -4,14 +4,15 @@
 // Bible Snapshot Project catalogue (default https://content.vrbm.org).
 //
 // Hooks / manifest fields:
-//   - clientHookJS 'client.js' (adds a getMediaCreators entry), priority 90.
+//   - clientHookJS 'client.js' (adds a getMediaCreators entry: a source in the builder's
+//     Insert Media lightbox, http_admin/builder/media-insert.js), priority 90.
 //     No exposeToBrowser, so it is loaded by admin pages (get-plugin-list) but
 //     not listed in the presentation-page plugins.json.
 //   - pluginButtons: sidebar entry -> search.html (catalogue browser UI)
 //   - configTemplate / config keys: apiBase, libraries (comma-separated paths),
 //   - also reads global config.preferHighBitrate (medium vs large variant)
-//   - api (IPC plugin-trigger 'virtualbiblesnapshots'): open-search (modal
-//     window), fetch-to-presentation, fetch-to-media-library
+//   - api (IPC plugin-trigger 'virtualbiblesnapshots'): open-search (a child window
+//     of the builder, AppContext.openDialogWindow), fetch-to-presentation, fetch-to-media-library
 //   - HTTP: api-server.js adds GET /api/virtualbiblesnapshots/search and
 //     POST /api/virtualbiblesnapshots/import
 //   - external service: VRBM catalogue <apiBase>/<library>/snapshots.json and
@@ -21,7 +22,7 @@
 
 const path = require('path');
 const fs = require('fs');
-const { BrowserWindow, app } = require('electron');
+const { app } = require('electron');
 const mediaLibPath = path.join(app.getAppPath(), 'lib', 'mediaLibrary.js');
 const { mediaLibrary, downloadToTemp, addMediaToFrontMatter } = require(mediaLibPath);
 
@@ -228,22 +229,16 @@ const plugin = {
   api: {
     // Open the search dialog
     'open-search': async (_event, { slug, mdFile, returnKey, insertTarget, tagType }) => {
-      const win = new BrowserWindow({
-        width: 960, height: 720, modal: true, parent: AppCtx.win,
-        webPreferences: { preload: AppCtx.preload }
+      // A child of the window that asked (the builder), not of the main window: closing a dialog
+      // parented to the main window raised the main window over the builder.
+      AppCtx.openDialogWindow({
+        event: _event,
+        plugin: 'virtualbiblesnapshots',
+        page: 'search.html',
+        query: { slug, md: mdFile, nosidebar: '1', returnKey, insertTarget, tagType },
+        width: 960,
+        height: 720
       });
-      win.setMenu(null);
-      const key = AppCtx.config.key;
-      const params = new URLSearchParams();
-      params.set('slug', slug);
-      params.set('md', mdFile);
-      params.set('nosidebar', '1');
-      if (returnKey) params.set('returnKey', returnKey);
-      if (insertTarget) params.set('insertTarget', insertTarget);
-      if (tagType) params.set('tagType', tagType);
-      const url = `http://${AppCtx.hostURL}:${AppCtx.config.viteServerPort}/plugins_${key}/virtualbiblesnapshots/search.html?${params.toString()}`;
-      win.loadURL(url);
-      // win.webContents.openDevTools();
       return true;
     },
 

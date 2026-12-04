@@ -3,7 +3,7 @@
  * Scrapes hymn slides from adventisthymns.com and inserts them as Markdown
  */
 
-const { BrowserWindow, app } = require('electron');
+const { app } = require('electron');
 const path = require('path');
 const { resolvePresentationDir, resolvePresentationFile } = require(path.join(__dirname, '..', '..', 'lib', 'pathSafety'));
 const fs = require('fs');
@@ -36,19 +36,15 @@ const adventisthymnsPlugin = {
     // Define plugin API callable from renderer
     this.api = {
       openDialog: async (_event, params = {}) => {
-        const win = new BrowserWindow({
+        // A child of the window that asked (the builder), so closing it returns there.
+        AppContext.openDialogWindow({
+          event: _event,
+          plugin: 'adventisthymns',
+          page: 'hymnsearch.html',
+          query: { params: JSON.stringify(params) },
           width: 860,
-          height: 820,
-          resizable: true,
-          webPreferences: {
-            preload: AppContext.preload,
-          },
+          height: 820
         });
-
-        win.setMenu(null);
-        const url = `http://${AppContext.hostURL}:${AppContext.config.viteServerPort}/plugins_${AppContext.config.key}/adventisthymns/hymnsearch.html?params=${encodeURIComponent(JSON.stringify(params))}`;
-        AppContext.log(`[adventisthymns] Opening hymnsearch dialog: ${url}`);
-        win.loadURL(url);
       },
 
       async getHymnIndex() {

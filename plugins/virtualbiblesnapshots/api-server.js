@@ -7,8 +7,9 @@
 
 const path  = require('path');
 const fs    = require('fs');
-const yaml  = require('js-yaml');
 const httpUtil = require('../../lib/httpUtil');
+// Same `media:` snippet format as core's GET /api/media/item.
+const { mediaYamlSnippet } = require('../../lib/mediaApiRoutes');
 
 // ─── simple in-memory JSON cache (1 hour TTL, at most CACHE_MAX catalogues) ─
 const _cache = new Map();
@@ -29,41 +30,6 @@ async function fetchJson(url) {
   _cache.set(url, { data, expires: Date.now() + CACHE_TTL });
   while (_cache.size > CACHE_MAX) _cache.delete(_cache.keys().next().value); // oldest first
   return data;
-}
-
-// ─── shared helpers (mirrors addmedia/api-server.js) ──────────────────────
-
-function generateTag(meta) {
-  const base = (meta.original_filename || meta.filename || 'media')
-    .split(/\W+/)[0].slice(0, 7).toLowerCase() || 'media';
-  const digits = (meta.filename.match(/\d/g) || []).slice(0, 4);
-  while (digits.length < 4) digits.push('0');
-  return `${base}${digits.join('')}`;
-}
-
-function buildEntry(meta) {
-  const fields = {
-    filename:    meta.filename    || '',
-    title:       meta.title       || '',
-    mediatype:   meta.mediatype   || '',
-    description: meta.description || '',
-    attribution: meta.attribution || '',
-    license:     meta.license     || '',
-    url_origin:  meta.url_origin  || '',
-    url_library: meta.url_library || '',
-    url_direct:  meta.url_direct  || ''
-  };
-  const required = new Set(['filename', 'title', 'mediatype']);
-  for (const [k, v] of Object.entries(fields)) {
-    if (!required.has(k) && v === '') delete fields[k];
-  }
-  if (meta.large_variant?.filename) {
-    const lv = { filename: meta.large_variant.filename };
-    if (meta.large_variant.original_filename) lv.original_filename = meta.large_variant.original_filename;
-    if (meta.large_variant.url_direct)        lv.url_direct        = meta.large_variant.url_direct;
-    fields.large_variant = lv;
-  }
-  return fields;
 }
 
 // ─── md5 lookup (searches all libs, uses cache if warm) ───────────────────
@@ -156,7 +122,7 @@ module.exports = {
     //
     // Downloads the asset into the shared _media library, then returns a
     // text/yaml snippet ready to paste directly under `media:` in front matter
-    // (identical format to GET /api/addmedia/item).
+    // (identical format to GET /api/media/item).
     routes['POST /api/virtualbiblesnapshots/import'] = async (sp, res, body) => {
       const md5 = body?.md5;
       if (!md5) throw { status: 400, message: 'Request body must include md5 (e.g. md5=abc123)' };
@@ -178,9 +144,7 @@ module.exports = {
       }
 
       const meta    = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-      const tag     = generateTag(meta);
-      const entry   = buildEntry(meta);
-      const snippet = yaml.dump({ [tag]: entry }, { lineWidth: -1 });
+      const snippet = mediaYamlSnippet(meta);
       const buf     = Buffer.from(snippet, 'utf8');
       res.writeHead(200, { 'Content-Type': 'text/yaml; charset=utf-8', 'Content-Length': buf.length });
       res.end(buf);

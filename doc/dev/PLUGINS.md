@@ -102,7 +102,7 @@ Example manifest:
 
 ```json
 {
-  "id": "addmedia",
+  "id": "bibletext",
   "plugin_version": "0.2.8",
   "min_revelation_version": "1.0.1beta"
 }
@@ -141,6 +141,8 @@ Fields the loader and the rest of the wrapper do read on `plugin.js`:
 | `pluginButtons[]` | sidebar | Sidebar entries (see below) |
 | `exportFormats[]` | export window | Adds plugin export formats; triggered via `plugin-trigger` as `export_<id>` |
 | `pluginPeerCommandHandlers` | peerCommandClient | Handle custom master→follower peer commands (see [PEERING.md](PEERING.md)) |
+| `AppContext.openDialogWindow({ event, plugin, page, query, width, height })` | `lib/dialogWindow.js` | Opens a plugin page as a **non-modal child of the calling window** (the builder, not the main window), and refocuses that window when it closes. Use this instead of `new BrowserWindow` for search/insert dialogs |
+| `AppContext.pdfToolPathProviders.set(pluginName, () => ({ pdftoppm, pdfinfo }))` | `lib/popplerResolver.js` | Supplies bundled Poppler binaries (`popplerpdf` does this). Used when the Settings paths are empty |
 
 > **Security: keep credentials out of browsers.** `plugins.json` (served at
 > `/plugins_<key>/plugins.json`) and the plugin list given to builder pages carry each plugin's
@@ -215,6 +217,7 @@ module.exports = {
 
 Browser-side plugin hooks:
 - `getContentCreators(context)` (legacy)
+- `getMediaCreators(context)` (extra source cards in the builder's Insert Media lightbox; see [BUILDER_EXTENSIONS.md](BUILDER_EXTENSIONS.md))
 - `getBuilderTemplates(context)` (recommended)
 - `getBuilderExtensions(context)` (builder UI extension host)
 - `getSlideTools(context)` (Slide Markdown Tools menu and Rich Builder right-click menu)

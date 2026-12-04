@@ -8,10 +8,11 @@
  * - Menu open/close handlers
  * - Storage handlers
  *
- * Media is picked in the Add Media plugin window (electronAPI.pluginTrigger('addmedia', ...));
- * the result returns via a localStorage[returnKey] `storage` event handled by
- * handleAddMediaStorage(), which adds the media alias to the front matter and inserts the
- * markdown (`![](media:tag)` etc., see markdown.js buildMediaMarkdown).
+ * Media is chosen in the Insert Media lightbox (media-insert.js). Its result, and the answer of a
+ * plugin media window (getMediaCreators, e.g. virtualbiblesnapshots) that arrives as a
+ * localStorage[returnKey] `storage` event (handleAddMediaStorage), both go through
+ * insertPickedMedia(), which adds a library item's alias to the front matter and inserts the
+ * markdown (`![](media:tag)` etc., see markdown.js buildMediaMarkdown / buildFileMarkdown).
  */
 import { customTransitionNames } from '/js/transitions.js';
 import {
@@ -42,6 +43,7 @@ import {
 import { renderTintMenu } from './tint.js';
 import { markDirty } from './app-state.js';
 import { schedulePreviewUpdate } from './preview.js';
+import { openMediaInsertDialog } from './media-insert.js';
 
 
 let activeMediaMenu = null;
@@ -55,9 +57,9 @@ let activeTintButton = null;
 let activeTransitionDialog = null;
 
 // --- Media/audio selection ---
-// Ask the desktop app to pick an audio file and return its encoded path.
+// Ask the desktop app to pick an audio file (copied into the presentation); returns its relative path.
 async function selectAudioFile() {
-  if (!window.electronAPI?.pluginTrigger) {
+  if (!window.electronAPI?.mediaImport) {
     window.alert(tr('Audio selection is only available in the desktop app.'));
     return null;
   }
@@ -66,17 +68,14 @@ async function selectAudioFile() {
     return null;
   }
   try {
-    const result = await window.electronAPI.pluginTrigger('addmedia', 'add-selected-audio', {
-      slug,
-      mdFile
-    });
+    const result = await window.electronAPI.mediaImport.selectFile({ slug, mdFile, kind: 'audio' });
     if (!result?.success) {
-      if (result?.error && result.error !== 'No file selected') {
+      if (!result?.canceled && result?.error) {
         window.alert(trFormat('Audio selection failed: {message}', { message: result.error }));
       }
       return null;
     }
-    return result.encoded || result.filename || null;
+    return result.relPath || result.filename || null;
   } catch (err) {
     console.error(err);
     window.alert(trFormat('Audio selection failed: {message}', { message: err.message }));
@@ -132,9 +131,9 @@ function addMediaToFrontmatter(tag, item) {
   return true;
 }
 
-// Trigger the Add Media plugin dialog and track its return key.
+// Open the Insert Media lightbox (media-insert.js). insertTarget: 'top' | 'body'.
 function openAddMediaDialog(insertTarget, tagTypeOverride = null) {
-  if (!window.electronAPI?.pluginTrigger) {
+  if (!window.electronAPI?.mediaImport) {
     window.alert(tr('Media insert is only available in the desktop app.'));
     return;
   }
@@ -142,22 +141,16 @@ function openAddMediaDialog(insertTarget, tagTypeOverride = null) {
     window.alert(tr('Missing presentation metadata.'));
     return;
   }
-  const returnKey = `addmedia:builder:${slug}:${mdFile}:${Date.now()}`;
+  openMediaInsertDialog(insertTarget, tagTypeOverride);
+}
+
+// Remember a plugin media window's returnKey so its localStorage answer is inserted at insertTarget.
+function createMediaReturnKey(insertTarget) {
+  const returnKey = `media:builder:${slug}:${mdFile}:${Date.now()}`;
   prunePendingReturns(pendingAddMedia);
   pendingAddMedia.set(returnKey, { insertTarget, createdAt: Date.now() });
   localStorage.removeItem(returnKey);
-  const tagType = tagTypeOverride || (insertTarget === 'top' ? 'backgroundsticky' : 'normal');
-  window.electronAPI.pluginTrigger('addmedia', 'addmedia', {
-    slug,
-    mdFile,
-    returnKey,
-    insertTarget,
-    tagType,
-    origin: 'builder'
-  }).catch((err) => {
-    console.error(err);
-    window.alert(trFormat('Failed to open media dialog: {message}', { message: err.message }));
-  });
+  return returnKey;
 }
 
 // --- Media menu rendering ---
@@ -398,19 +391,19 @@ function collectAudioItems(insertTarget) {
     addItem(tr('No linked audio in front matter.'), null, true);
   }
 
-  const fileDisabled = !window.electronAPI?.pluginTrigger;
+  const fileDisabled = !window.electronAPI?.mediaImport;
   addItem(tr('Local Audio Files'), null, true);
   addItem(tr('Play audio…'), async () => {
     closeAudioMenu();
     const src = await selectAudioFile();
     if (!src) return;
-    applyAudioMacroForTarget(buildAudioMacro('play', decodeURIComponent(src), insertTarget), insertTarget);
+    applyAudioMacroForTarget(buildAudioMacro('play', src, insertTarget), insertTarget);
   }, fileDisabled);
   addItem(tr('Loop audio…'), async () => {
     closeAudioMenu();
     const src = await selectAudioFile();
     if (!src) return;
-    applyAudioMacroForTarget(buildAudioMacro('playloop', decodeURIComponent(src), insertTarget), insertTarget);
+    applyAudioMacroForTarget(buildAudioMacro('playloop', src, insertTarget), insertTarget);
   }, fileDisabled);
   addItem(tr('Stop audio'), () => {
     closeAudioMenu();
@@ -805,8 +798,42 @@ function handleTintKeydown(event) {
   }
 }
 
+// --- Inserting a choice ---
+// payload (from the lightbox or a plugin window):
+//   { mode: 'media', item, tag, tagType }          library item: alias added to the front matter
+//   { mode: 'file', encoded|filename, tagType, attrib?, ai? }   file in the presentation folder
+//   { mode: 'audio-file', encoded|filename, tagType }           audio file (play / playloop macro)
+// tagType 'none' with a library item only adds the alias. Returns true when handled.
+function insertPickedMedia(payload, insertTarget) {
+  if (payload?.mode === 'audio-file') {
+    const src = payload.encoded || payload.filename || '';
+    const command = payload.tagType === 'audioloop' ? 'playloop' : 'play';
+    applyAudioMacroForTarget(buildAudioMacro(command, src, insertTarget), insertTarget);
+    return true;
+  }
+  const isFile = payload?.mode === 'file';
+  if (!isFile && (!payload?.item || !payload?.tag)) {
+    window.alert(tr('Media selection was incomplete.'));
+    return false;
+  }
+  if (!isFile && !addMediaToFrontmatter(payload.tag, payload.item)) return false;
+  const snippet = isFile
+    ? buildFileMarkdown(payload.tagType, payload.encoded || payload.filename, payload.attrib, payload.ai)
+    : buildMediaMarkdown(payload.tagType, payload.tag);
+  if (!snippet) return true;
+  const useBackgroundInsert = snippet.trim().startsWith('![background');
+  const editor = insertTarget === 'top' ? topEditorEl : editorEl;
+  const target = insertTarget === 'top' ? 'top' : 'body';
+  if (useBackgroundInsert) {
+    applyBackgroundInsertToEditor(editor, target, snippet);
+  } else {
+    applyInsertToEditor(editor, target, snippet);
+  }
+  return true;
+}
+
 // --- Storage handlers ---
-// Process plugin payloads returned via localStorage events.
+// A plugin media window answered through localStorage[returnKey].
 function handleAddMediaStorage(event) {
   if (!event.key || !pendingAddMedia.has(event.key) || !event.newValue) return false;
   let payload;
@@ -819,44 +846,8 @@ function handleAddMediaStorage(event) {
   const pending = pendingAddMedia.get(event.key);
   pendingAddMedia.delete(event.key);
   localStorage.removeItem(event.key);
-  const insertTarget = payload.insertTarget || pending?.insertTarget;
-  if (!payload?.item || !payload?.tag) {
-    if (payload?.mode !== 'file') {
-      if (payload?.mode === 'audio-file') {
-        const src = payload.encoded || payload.filename || '';
-        const command = payload.tagType === 'audioloop' ? 'playloop' : 'play';
-        const macro = buildAudioMacro(command, src, insertTarget);
-        if (macro) {
-          applyAudioMacroForTarget(macro, insertTarget);
-        }
-        return true;
-      }
-      window.alert(tr('Media selection was incomplete.'));
-      return true;
-    }
-  }
-  if (payload?.mode !== 'file') {
-    const ok = addMediaToFrontmatter(payload.tag, payload.item);
-    if (!ok) return true;
-  }
-  const snippet = payload?.mode === 'file'
-    ? buildFileMarkdown(payload.tagType, payload.encoded || payload.filename, payload.attrib, payload.ai)
-    : buildMediaMarkdown(payload.tagType, payload.tag);
-  if (!snippet) return true;
-  const useBackgroundInsert = snippet.trim().startsWith('![background');
-  if (insertTarget === 'top') {
-    if (useBackgroundInsert) {
-      applyBackgroundInsertToEditor(topEditorEl, 'top', snippet);
-    } else {
-      applyInsertToEditor(topEditorEl, 'top', snippet);
-    }
-  } else {
-    if (useBackgroundInsert) {
-      applyBackgroundInsertToEditor(editorEl, 'body', snippet);
-    } else {
-      applyInsertToEditor(editorEl, 'body', snippet);
-    }
-  }
+  if (payload?.canceled) return true;
+  insertPickedMedia(payload, payload.insertTarget || pending?.insertTarget);
   return true;
 }
 
@@ -881,6 +872,8 @@ window.RevelationInsert = {
 
 export {
   openAddMediaDialog,
+  createMediaReturnKey,
+  insertPickedMedia,
   renderMediaMenu,
   openMediaMenu,
   closeMediaMenu,

@@ -6,12 +6,35 @@
 
 ### Tabla de contenidos
 
+* [Insertar medios](#builder-media)
 * [Atajos de teclado](#builder-shortcuts)
   * [Acciones de presentación](#builder-shortcuts-presentation)
   * [Navegación de diapositivas](#builder-shortcuts-nav)
   * [Edición de diapositivas](#builder-shortcuts-editing)
   * [Creadores de contenido](#builder-shortcuts-plugins)
   * [Clasificador de diapositivas](#builder-shortcuts-sorter)
+
+---
+
+<a id="builder-media"></a>
+
+## Insertar medios
+
+El botón 🖼️ (sobre el markdown de la diapositiva y en el panel Metadatos) abre **Insertar medios** dentro del constructor. También lo abren **Agregar contenido → Imágenes y medios…** y **Insertar → Imagen…** del editor enriquecido.
+
+1. En **Insertar como**, elige cómo se coloca el medio: imagen, ajustar a la diapositiva, fondo, video de fondo sin repetir, fondo fijo (se mantiene en las diapositivas siguientes), o audio una vez o en bucle.
+2. Elige un origen:
+   - **Desde este equipo**: copia una imagen, un video o un audio a la carpeta de la presentación.
+   - **Biblioteca de medios**: medios compartidos entre tus presentaciones. Haz clic en un elemento y dale un nombre corto; se agrega al front matter bajo `media:` y la diapositiva lo usa como `media:<nombre>`. También puedes agregar solo el nombre, sin insertarlo.
+   - Los orígenes de plugins, como **Virtual Bible Snapshots**, abren su propia ventana.
+3. O agrega diapositivas nuevas después de la seleccionada:
+   - **Varias imágenes**: una diapositiva por imagen. Más de tres imágenes van a una carpeta nueva `image_import_NN`.
+   - **PDF o PowerPoint**: una diapositiva por página, como imagen, con las notas del orador de un archivo de PowerPoint. Necesita Poppler, y LibreOffice para archivos de PowerPoint y Keynote (consulta [doc/dev/README-PDF.md](dev/README-PDF.md)). Las páginas van a una carpeta `pdf_import_NN`. **Agregar contenido → Importar PDF o PowerPoint…** abre la misma ventana.
+   - **Archivos sin usar en esta presentación**: una diapositiva por cada imagen o video de la carpeta de la presentación que ninguna diapositiva usa todavía.
+
+También puedes arrastrar imágenes, videos y audios al constructor. Las imágenes se agregan como diapositivas `![fit]` y los videos como `![fill]` después de la diapositiva seleccionada; el audio va a la diapositiva seleccionada como `:audio:play:`.
+
+Archivos aceptados: imágenes `jpg`, `jpeg`, `png`, `webp`, `gif`, `bmp`, `avif`; video `mp4`, `webm`, `mov`, `m4v`, `ogv`, `mkv`; audio `mp3`, `ogg`, `wav`, `m4a`, `aac`, `opus`, `flac` (y `webm` solo de audio desde el selector de archivos). Los nombres de archivos de audio no pueden contener `:`.
 
 ---
 

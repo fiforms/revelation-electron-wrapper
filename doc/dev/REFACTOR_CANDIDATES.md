@@ -33,7 +33,7 @@ the Electron main process. Anything shared across the two needs a dual-format ho
 
 ## 2. Front-matter parsing
 
-**Done (Node side):** `lib/frontMatter.js` (`splitFrontMatter`, `parseFrontMatter` → `{data, body, hasFrontMatter, malformed, error}`; CRLF-tolerant, `data` always an object) now backs `createPresentation`, `docsPresentationBuilder`, `mediaUsageScanner` (fixes the loose-regex bug), `exportWindow`, `exportPresentation`, `importPresentation` (was LF-only), `openedPresentation`, `presentationBuilderWindow`, `mediaLibrary.addMediaToFrontMatter` (was LF-only; now refuses to rewrite a malformed header), and the `addmedia` and `freeshow` plugins. `mdvalidate/plugin.js` is left alone on purpose: it validates the delimiters line by line and reports each fault. 
+**Done (Node side):** `lib/frontMatter.js` (`splitFrontMatter`, `parseFrontMatter` → `{data, body, hasFrontMatter, malformed, error}`; CRLF-tolerant, `data` always an object) now backs `createPresentation`, `docsPresentationBuilder`, `mediaUsageScanner` (fixes the loose-regex bug), `exportWindow`, `exportPresentation`, `importPresentation` (was LF-only), `openedPresentation`, `presentationBuilderWindow`, `mediaLibrary.addMediaToFrontMatter` (was LF-only; now refuses to rewrite a malformed header), core media import (`lib/mediaImport.js`, `lib/pdfImport.js`) and the `freeshow` plugin. `mdvalidate/plugin.js` is left alone on purpose: it validates the delimiters line by line and reports each fault. 
 
 **Done (browser side):** `revelation/js/frontmatter.js` is the pure ESM split/parse (the caller passes its YAML parser) behind `markdown-compiler.js extractFrontMatter` (keeps its `{malformed YAML}` placeholder), `presentationlist.js`, `http_admin/builder/markdown.js` and `http_admin/create.js`. The `imports:` merge that `presentation-bootstrap.js` and `handout.js` each carried is now `js/imports-loader.js mergeImportedData`. The two CommonJS twins (`lib/frontMatter.js`, `server/presentation-index.js readFrontMatterData`) can't import ESM; `tests/frontMatter.test.js` cross-checks the first against the browser module. Left as they are: `metadata-form-core.js countMediaUsage` (its Node test can't resolve `/js/...` imports), the richbuilder/slidesorter `normalizeFrontmatterYaml` copies (§7), `revelation/scripts/make-presentation.js` (standalone build script), `mdvalidate`.
 
@@ -53,7 +53,7 @@ throw is already handled everywhere by `lib/yamlParse.js` `parseYamlOrEmpty` (an
 | `http_admin/builder/markdown.js` (`extractFrontMatter`, `parseFrontMatterText`) | CRLF-tolerant; silently merges `imports` |
 | `http_admin/create.js` (edit-mode load) | LF-only |
 | `plugins/virtualbiblesnapshots/search.js` and `hymnary/hymnarysearch.js` (new local `escapeHtml`, plus `safeUrl` in the former),
-`plugins/richbuilder/builder-utils.js` `normalizeFrontmatterYaml` (+ slidesorter copy), `mdvalidate/plugin.js`, `addmedia`, `freeshow` | various |
+`plugins/richbuilder/builder-utils.js` `normalizeFrontmatterYaml` (+ slidesorter copy), `mdvalidate/plugin.js`, `freeshow` | various |
 | `lib/createPresentation.js` ~L136, `presentationBuilderWindow.js` ~L70/154, `exportPresentation.js` ~L132 (CRLF-aware), `importPresentation.js` ~L863 (LF-only), `openedPresentation.js` ~L70, `mediaUsageScanner.js` ~L40 (loose), `mediaLibrary.js` ~L640, `docsPresentationBuilder.js` ~L279 | various |
 
 **Related duplication that should move with it:**
@@ -135,7 +135,7 @@ predictable names in `os.tmpdir()`.
 
 ## 6. ZIP handling
 
-- **Extraction:** `revelFormat.extractRevelArchive` (hardened: skips unsafe/hidden/prohibited, sanitizes SVG, size limits) vs `pluginDirector.extractZipSafely` (own traversal check, **no limits**) vs `plugins/addmedia/plugin.js` and `scripts/*`.
+- **Extraction:** `revelFormat.extractRevelArchive` (hardened: skips unsafe/hidden/prohibited, sanitizes SVG, size limits) vs `pluginDirector.extractZipSafely` (own traversal check, **no limits**) vs `scripts/*`.
 - **Writing:** archiver in `revelFormat.writeRevelArchive`, `exportPresentation.js` (standalone glob), `exportWindow.js` ~L238; **jszip** in `exportWindow.js` ~L301.
 
 **Suggest:** `safeExtractZip(zipPath, dest, {filter, limits})` (pluginDirector reuses revelFormat's limits with a different name filter); standardize on archiver + unzipper and drop jszip.
@@ -147,12 +147,10 @@ predictable names in `os.tmpdir()`.
 - **Type detection:** `mediaLibrary.js mediaType` (audio/svg/avif) vs `importPresentation.js mediaTypeFromFilename` (narrower).
 - **Thumbnails:** `makeThumbnail` (jpg, `mediaLibrary.js`) vs `makeWebpThumbnail` (webp, `importPresentation.js`). **Pick one format** — see KNOWN_ISSUES (exported thumbnails missing).
 - **ffmpeg path:** `importPresentation.js`, `mediaLibrary.js` and `plugins/compactor/plugin.js` each call `ffmpeg.setFfmpegPath(getActiveFfmpegPath(...))` by hand; `mediafx` runs `ffmpeg -i` twice per file (`getMediaDurationSeconds`, `getMediaDimensions`) where one probe would do.
-- **Binary resolvers:** `ffmpegResolver`, `libreofficeResolver`, `plugins/addmedia/popplerResolver.js` / `plugins/popplerpdf` all do "configured → known locations → PATH". A generic `resolveBinary({configured, candidates, names})`.
+- **Binary resolvers:** `ffmpegResolver`, `libreofficeResolver`, `lib/popplerResolver.js` all do "configured → known locations → PATH". A generic `resolveBinary({configured, candidates, names})`.
 - **Media-reference scanning:** `mediaUsageScanner.extractUsedMedia` vs `exportPresentation`'s `frontMatter.media` loop (scanner ignores `large_variant`). One `collectMediaFilenames(mdText)`.
 - **Hashing:** SHA-1 in `presentationManifest.hashFile`, `importPresentation.hashFileSha1`, `plugins/wordpress_publish` ~L1023; md5 `computeFileHash` in `mediaLibrary`. One `hashFile(path, algo)`.
 - **Front-matter `media:` writers:** `builder/media.js addMediaToFrontmatter` (error alert on collision) vs `extensions-host.js tx.mergeMediaEntries` (numeric suffix) vs `lib/mediaLibrary.addMediaToFrontMatter`. Unify collision rules.
-- **Media tag → markdown switch** (background / backgroundnoloop / fit / normal): `plugins/addmedia/plugin.js` ×4 (one with a dead duplicate branch). One table.
-- **Tag/entry generation:** `plugins/virtualbiblesnapshots/api-server.js generateTag/buildEntry` is explicitly "mirrors addmedia/api-server.js". Export once from addmedia or `lib/mediaLibrary.js`.
 - **Media-path helpers in builder plugins:** `slidesorter/builder.js` and `richbuilder/builder-utils.js`/`builder-media.js` carry the same `encodePathSafely`, `normalizeFrontmatterYaml`, `updateMediaRuntime`, `resolveMediaDisplaySrc`, `toThumbnailUrl`, `isVideoSrc`, sticky-background parsing. Share one module under `http_admin/builder/` and expose it via the builder host (`host.media.resolveDisplaySrc(raw)`), since the host already holds the metadata.
 - **Offline asset lookup:** `exportPresentation.js` repeats the `[revelationRoot, resourcesPath, REVELATION_ROOT]` triple 5×; a `findRevelationAsset(relPath)` removes ~40 lines.
 
@@ -170,7 +168,7 @@ predictable names in `os.tmpdir()`.
 - Folder walkers: `presentationManifest.collectManifestFiles`, `revelFormat.planRevelContents`, `exportPresentation.collectMarkdownFilesRecursive` (~L296) and `copyDir`, `presentationBuilderWindow.js` ~L48 (another `collectMarkdownFilesRecursive`) → one `walkFiles(root, {skipHidden})`.
 - POSIX normalisation: `revelFormat.toPosix`, `presentationManifest.toPosixPath`, `exportPresentation.toPosixRel`.
 - Submodule: `copyRecursiveSync` ×3 (`vite.plugins.js`, `scripts/copy-fonts.js`, `scripts/init-presentations.js`) — `fs.cpSync` replaces all.
-- "Append markdown to a presentation": `appendSlidesMarkdown` copied in `adventisthymns/plugin.js` and `hymnary/plugin.js`; `bibletext insert-passage` does the same without an exists-check; `addmedia` does `fs.appendFileSync` in ~6 places → `lib/presentationFiles.js appendMarkdown(slug, mdFile, text)` (validated).
+- "Append markdown to a presentation": `appendSlidesMarkdown` copied in `adventisthymns/plugin.js` and `hymnary/plugin.js`; `bibletext insert-passage` does the same without an exists-check → `lib/presentationFiles.js appendMarkdown(slug, mdFile, text)` (validated).
 
 ---
 
@@ -191,7 +189,7 @@ predictable names in `os.tmpdir()`.
 | Hymn search/insert | `adventisthymns` and `hymnary`: own dialog opener, search UI, `toYamlScalar`, `:credits:` title-slide builder, verse/refrain parser, near-identical 49-line `client.js` | shared `hymnSlides.js` and a generic content-creator dialog opener |
 | `:tag:` YAML block scanner | `parseYamlBlock` in `plugins/credit_ccli/markdown-preprocessor.js`, `parseYamlBlockLines` in `revealchart/markdown-preprocessor.js` (a third copy, exported so `chart-block.js` can reuse it), and `findMathjaxBlock` in `mathjax/mathjax-block.js` (each plugin must ship its own files for offline export / WordPress, so none can import another's) | one scanner in `revelation/js` that plugins receive through the preprocess context, next to `parseYAML` |
 | Builder-loader stubs | `slidesorter/client.js`, `richbuilder/client.js`, `mdvalidate/client.js`, `test/client.js` (`isBuilderPage` + dynamic import of `./builder.js` + try/catch), ~100 lines | `lazyBuilderExtensions('./builder.js')` in pluginloader |
-| Plugin window opener | `http://${hostURL}:${viteServerPort}/plugins_${key}/<plugin>/<page>?…` in `addmedia` ×4, `adventisthymns`, `hymnary`, `bibletext` | `AppContext.openPluginWindow(plugin, page, query, opts)` |
+| Plugin window opener | `AppContext.openDialogWindow` (`lib/dialogWindow.js`) now serves `adventisthymns`, `hymnary`, `bibletext`, `virtualbiblesnapshots` and core media import. Still hand-built `plugins_${key}` URLs + `new BrowserWindow` in `mediafx` (media picker), `mediashare`, `wordpress_publish` (pairing, sync) | move those to `openDialogWindow` |
 | `humanRefToOsis` | `bibletext/api-server.js` ~L7 and `plugin.js` ~L575 (plugin already exports it) | api-server calls the export |
 | `color-spans.js` | **byte-identical** in `plugins/richbuilder/` and `http_admin/builder/` (header says "keep in sync") | serve one copy, import from the other |
 | `mdvalidate` report formatter | `api-server.js formatValidationReport` vs `builder.js formatReportText` | formatter in `plugin.js`; `api.validate` returns text |
@@ -208,7 +206,7 @@ predictable names in `os.tmpdir()`.
 - **`getPreviewDeck()`** defined in both `preview.js` (unused) and `slides.js`. Delete one.
 - **`getMetadata()`/imports merging:** `parseFrontMatterText` silently merges `state.importsData` into every parse; callers that then stringify write the flattened imports back, and `getFullMarkdown` un-flattens by value comparison. A `parseFrontMatterRaw()` (no merge) would simplify it.
 - **Poll → event:** `renderSlideList` and `events.js` poll `window.translationsources` with `setTimeout`; use the existing `translations-loaded` event.
-- **Media-picker UIs:** builder delegates to `addmedia` via `pluginTrigger` + localStorage return key; `http_admin/create/tab-media.js` is a separate media tile editor; `add-media.html` is a third minimal form.
+- **Media-picker UIs:** the builder's Insert Media lightbox embeds `http_admin/media-import/library-picker.html` (postMessage); `mediafx` has its own `media-picker.html`; `http_admin/create/tab-media.js` is a separate media tile editor; `add-media.html` is a third minimal form.
 
 ---
 

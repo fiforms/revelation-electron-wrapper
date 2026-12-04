@@ -4,7 +4,7 @@
 //
 // Exposes `window.electronAPI` through contextBridge. Almost every method is a thin
 // ipcRenderer.invoke() wrapper; the channel names are handled in lib/*.js (see lib/otherEventHandlers.js,
-// createPresentation.js, exportWindow.js, presentationWindow.js, pluginDirector.js, mediaLibrary.js,
+// createPresentation.js, exportWindow.js, presentationWindow.js, pluginDirector.js, mediaLibrary.js, mediaImport.js,
 // importPresentation.js, openedPresentation.js, profileWindow.js, presentationBuilderWindow.js, main.js).
 // Event subscriptions (renderer <- main): mdns-peers-updated, peer-pairings-updated, show-toast,
 // lan-ip-changed, plugin-progress, opened-presentation:changed, export-progress, export-status.
@@ -197,6 +197,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getCurrentPresentation: () => ipcRenderer.invoke('get-current-presentation'),
   clearCurrentPresentation: () => ipcRenderer.invoke('clear-current-presentation'),
   pluginTrigger: (plugin, invoke, data) => ipcRenderer.invoke('plugin-trigger', plugin, invoke, data),
+  // Media import (lib/mediaImport.js, lib/pdfImport.js). Each takes one data object.
+  mediaImport: {
+    types: () => ipcRenderer.invoke('media-import:types'),
+    selectFile: (data) => ipcRenderer.invoke('media-import:select-file', data),
+    selectImages: (data) => ipcRenderer.invoke('media-import:select-images', data),
+    importDropped: (data) => ipcRenderer.invoke('media-import:import-dropped', data),
+    unlinkedMedia: (data) => ipcRenderer.invoke('media-import:unlinked-media', data),
+    pdfSelect: (data) => ipcRenderer.invoke('media-import:pdf-select', data),
+    pdfSelectPptx: (data) => ipcRenderer.invoke('media-import:pdf-select-pptx', data),
+    pdfImport: (data) => ipcRenderer.invoke('media-import:pdf-import', data),
+    pdfNextFolder: (data) => ipcRenderer.invoke('media-import:pdf-next-folder', data),
+    pdfFolderExists: (data) => ipcRenderer.invoke('media-import:pdf-folder-exists', data),
+    detectPoppler: (data) => ipcRenderer.invoke('media-import:detect-poppler', data),
+    openPdfWindow: (data) => ipcRenderer.invoke('media-import:open-pdf-window', data)
+  },
   onPluginProgress: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('plugin-progress', handler);

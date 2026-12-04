@@ -1,5 +1,6 @@
 // plugins/hymnary/plugin.js  (main process)
 // Purpose: search public-domain hymn texts on hymnary.org and insert them as slides.
+// openDialog opens hymnarysearch.html as a child of the calling window (AppContext.openDialogWindow).
 // Hooks: priority 81, exposeToBrowser, clientHookJS, register(), api{}.
 // IPC (pluginTrigger('hymnary', ...)): openDialog, searchHymns, getLyrics,
 //   appendLyricsToMarkdown.
@@ -7,7 +8,6 @@
 //   https://hymnary.org/text/<textAuthNumber> (HTML scraped with regexes).
 // Files: appends markdown to <presentationsDir>/<slug>/<mdFile>.
 
-const { BrowserWindow } = require('electron');
 const path = require('path');
 const { resolvePresentationDir, resolvePresentationFile } = require(path.join(__dirname, '..', '..', 'lib', 'pathSafety'));
 const fs = require('fs');
@@ -36,25 +36,15 @@ const hymnaryPlugin = {
     // Define plugin API callable from renderer
     this.api = {
       openDialog: async (_event, params = {}) => {
-        const win = new BrowserWindow({
+        // A child of the window that asked (the builder), so closing it returns there.
+        AppContext.openDialogWindow({
+          event: _event,
+          plugin: 'hymnary',
+          page: 'hymnarysearch.html',
+          query: { slug: params.slug || '', md: params.mdFile || '', returnKey: params.returnKey },
           width: 700,
-          height: 800,
-          resizable: true,
-          webPreferences: {
-            preload: AppContext.preload,
-          },
-          
+          height: 800
         });
-        //win.webContents.openDevTools(); // Uncomment to debug
-        win.setMenu(null);
-        const query = new URLSearchParams({
-          slug: params.slug || '',
-          md: params.mdFile || ''
-        });
-        if (params.returnKey) query.set('returnKey', params.returnKey);
-        const url = `http://${AppContext.hostURL}:${AppContext.config.viteServerPort}/plugins_${AppContext.config.key}/hymnary/hymnarysearch.html?${query.toString()}`;
-        AppContext.log(`[hymnary] Opening hymnsearch dialog: ${url}`);
-        win.loadURL(url);
       },
 
       searchHymns: async (obj, params) => {

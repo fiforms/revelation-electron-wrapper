@@ -61,31 +61,22 @@ test('mediashare: removeStaleTempDirs removes only _mediashare_<hex> folders', (
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('popplerpdf: register saves the config only when the paths changed', () => {
-  const configManager = require('../lib/configManager');
-  let saves = 0;
-  const original = configManager.saveConfig;
-  configManager.saveConfig = () => { saves++; };
+test('popplerpdf: register offers its bundled paths through AppContext.pdfToolPathProviders, never the config', () => {
+  const plugin = require('../plugins/popplerpdf/plugin');
+  const { findPopplerRoot, toolPaths } = plugin;
+  plugin.findPopplerRoot = () => '/fake/poppler';
+  plugin.toolPaths = () => ({ pdftoppmPath: '/fake/pdftoppm', pdfinfoPath: '/fake/pdfinfo' });
+  const realExists = fs.existsSync;
+  fs.existsSync = (p) => (String(p).startsWith('/fake/') ? true : realExists(p));
   try {
-    const plugin = require('../plugins/popplerpdf/plugin');
-    plugin.findPopplerRoot = () => '/fake/poppler';
-    plugin.toolPaths = () => ({ pdftoppmPath: '/fake/pdftoppm', pdfinfoPath: '/fake/pdfinfo' });
-    const realExists = fs.existsSync;
-    fs.existsSync = (p) => (String(p).startsWith('/fake/') ? true : realExists(p));
-    try {
-      const ctx = { log() {}, config: {}, plugins: {} };
-      plugin.register(ctx);
-      assert.strictEqual(saves, 1);
-      plugin.register(ctx);
-      assert.strictEqual(saves, 1, 'unchanged paths must not save again');
-      ctx.config.pluginConfigs.addmedia.pdfinfoPath = '/other';
-      plugin.register(ctx);
-      assert.strictEqual(saves, 2);
-    } finally {
-      fs.existsSync = realExists;
-    }
+    const ctx = { log() {}, config: {}, plugins: {}, pdfToolPathProviders: new Map() };
+    plugin.register(ctx);
+    assert.deepStrictEqual(ctx.pdfToolPathProviders.get('popplerpdf')(), { pdftoppmPath: '/fake/pdftoppm', pdfinfoPath: '/fake/pdfinfo' });
+    assert.deepStrictEqual(ctx.config, {}, 'nothing is written to the config');
   } finally {
-    configManager.saveConfig = original;
+    fs.existsSync = realExists;
+    plugin.findPopplerRoot = findPopplerRoot;
+    plugin.toolPaths = toolPaths;
   }
 });
 

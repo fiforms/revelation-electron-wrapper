@@ -41,6 +41,9 @@ const revealRemotePublicServerNote = document.getElementById('revealRemotePublic
 const ffmpegPath = document.getElementById('ffmpegPath');
 const libreofficePath = document.getElementById('libreofficePath');
 const libreofficePathNote = document.getElementById('libreofficePathNote');
+const pdftoppmPathInput = document.getElementById('pdftoppmPath');
+const pdfinfoPathInput = document.getElementById('pdfinfoPath');
+const popplerPathNote = document.getElementById('popplerPathNote');
 const browserCacheSizeSelect = document.getElementById('browserCacheSizeMB');
 const clearBrowserCacheBtn = document.getElementById('clearBrowserCache');
 const browserCacheSizeLabel = document.getElementById('browserCacheSizeLabel');
@@ -112,6 +115,28 @@ async function refreshBrowserCacheSize() {
     showBrowserCacheSize(info?.sizeBytes);
   } catch {
     browserCacheSizeLabel.textContent = '';
+  }
+}
+
+// Shows where the Poppler tools were found (or that they are missing) under the path fields.
+async function refreshPopplerDetection() {
+  if (!popplerPathNote || !window.electronAPI?.mediaImport?.detectPoppler) return;
+  try {
+    const res = await window.electronAPI.mediaImport.detectPoppler({
+      pdftoppmPath: pdftoppmPathInput.value.trim(),
+      pdfinfoPath: pdfinfoPathInput.value.trim()
+    });
+    if (res?.found) {
+      pdftoppmPathInput.placeholder = res.pdftoppmPath;
+      pdfinfoPathInput.placeholder = res.pdfinfoPath;
+      popplerPathNote.textContent = t('Found Poppler at: {path}').replace('{path}', res.pdftoppmPath);
+    } else {
+      pdftoppmPathInput.placeholder = t('Auto-detect');
+      pdfinfoPathInput.placeholder = t('Auto-detect');
+      popplerPathNote.textContent = t('Poppler was not found. Install it to import PDF and PowerPoint files, or enter the paths to pdftoppm and pdfinfo.');
+    }
+  } catch {
+    // Leave the default help text.
   }
 }
 
@@ -869,6 +894,9 @@ async function loadSettings() {
   updateRevealRemotePublicServerNote();
   ffmpegPath.value = config.ffmpegPath;
   libreofficePath.value = config.libreofficePath || '';
+  pdftoppmPathInput.value = config.pdftoppmPath || '';
+  pdfinfoPathInput.value = config.pdfinfoPath || '';
+  refreshPopplerDetection();
   browserCacheSizeSelect.value = String(config.browserCacheSizeMB || 0);
   refreshBrowserCacheSize();
   refreshLibreOfficeDetection();
@@ -908,6 +936,8 @@ async function loadSettings() {
   if (mainWindowMuted) mainWindowMuted.checked = config.mainWindowMuted === true;
 
   applyWaylandStatus(runtimeInfo);
+  // Native macOS fullscreen blanks every other display unless "Displays have separate Spaces" is on.
+  document.getElementById('macSpacesNote')?.classList.toggle('hidden', !(runtimeInfo?.platform === 'darwin' && screens.length > 1));
 
   if (installGnomeHelperBtn) {
     installGnomeHelperBtn.addEventListener('click', () => runGnomeHelperAction(installGnomeHelperBtn, 'Installing…', async () => {
@@ -947,6 +977,7 @@ async function loadSettings() {
     }
   });
   libreofficePath.addEventListener('change', refreshLibreOfficeDetection);
+  [pdftoppmPathInput, pdfinfoPathInput].forEach((input) => input.addEventListener('change', refreshPopplerDetection));
 
   browserCacheSizeSelect.addEventListener('change', markDirty);
   clearBrowserCacheBtn.addEventListener('click', async () => {
@@ -1309,6 +1340,8 @@ async function saveSettings() {
     autoConvertAv1Media: autoConvertAv1Media.checked,
     ffmpegPath: ffmpegPath.value,
     libreofficePath: libreofficePath.value.trim(),
+    pdftoppmPath: pdftoppmPathInput.value.trim(),
+    pdfinfoPath: pdfinfoPathInput.value.trim(),
     browserCacheSizeMB: parseInt(browserCacheSizeSelect.value, 10) || 0,
     mode: startupMode.value,
     httpsEnabled: httpsEnabledInput.checked,

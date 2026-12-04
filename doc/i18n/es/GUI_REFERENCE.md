@@ -121,7 +121,7 @@ Media Library te ayuda a:
 - Eliminar o gestionar recursos multimedia existentes
 - Reutilizar los mismos medios en muchas presentaciones
 
-El flujo Add Media también puede importar fuentes externas (incluidos formatos como PDF/PPTX, según la disponibilidad de herramientas y la configuración de plugins).
+La ventana **Insertar medios** del constructor agrega medios a las diapositivas, incluidas páginas de PDF y PowerPoint (consulta [Insertar medios](BUILDER_REFERENCE.md#builder-media)).
 
 Para detalles de configuración de la importación de PDF, consulta [doc/dev/README-PDF.md](dev/README-PDF.md).
 

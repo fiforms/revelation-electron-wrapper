@@ -15,7 +15,8 @@ calls the hooks below. Check `context.page === 'builder'` in `init(context)` if 
 |------|---------|
 | `getBuilderExtensions({ host, slug, mdFile, dir })` | Returns an array of contributions (modes, panels, overlays, toolbar buttons, navigator renderer). Awaited once at builder start, in plugin `priority` order. |
 | `getBuilderTemplates()` | Entries for the **Content** menu (`{ label, onSelect }`). |
-| `getContentCreators()` | Older form of the same menu; still used by `bibletext`, `hymnary`, `adventisthymns` and `addmedia`. |
+| `getContentCreators()` | Older form of the same menu; still used by `bibletext`, `hymnary` and `adventisthymns`. |
+| `getMediaCreators({ slug, mdFile })` | Extra source cards in the **Insert Media** lightbox. Items are `{ label, action(ctx), description?, icon? }`; `ctx` is `{ slug, mdFile, returnKey, insertTarget, tagType, origin }`. The action usually opens a plugin window through `AppContext.openDialogWindow` (main side), which writes its result to `localStorage[returnKey]` as `{ mode: 'media', item, tag, tagType }` (library item) or `{ mode: 'file', filename, tagType }` (file already in the presentation folder). `virtualbiblesnapshots` uses it. |
 | `getSlideTools()` | Entries for the **Slide Tools** menu (and the Rich Builder right-click menu). |
 | `getAnimationTools()` | Entries (`{ label, onSelect(ctx) }`) for the Rich Builder's **Animation** toolbar menu; `appearance` uses it for "Appearance Animation…". |
 | `onRichFragmentEdit(payload)` | Called when a fragment (`++` / `==`) is clicked in the Rich Builder. `payload` is `{ marker, symbol, setMarker(newMarker), remove() }`; return `true` (or a promise of `true`) if handled, otherwise the built-in marker editor opens. `appearance` uses it for its animation dialog. |

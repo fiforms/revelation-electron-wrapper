@@ -1,7 +1,8 @@
-// plugins/addmedia/bulk-pdf.js  (page script for bulk-pdf.html)
-// UI for importing a PDF or PowerPoint deck as one image slide per page. Calls the
-// 'bulk-pdf-select' / 'bulk-pptx-select' / 'bulk-import-pdf' / 'check-folder-exists' /
-// 'get-next-folder-name' api methods in plugin.js, which shell out to Poppler.
+// http_admin/media-import/bulk-pdf.js  (page script for bulk-pdf.html)
+// The builder's PDF / PowerPoint import window (opened by electronAPI.mediaImport.openPdfWindow as a child
+// of the builder). Imports a deck as one image slide per page through electronAPI.mediaImport.pdfSelect /
+// pdfSelectPptx / pdfImport / pdfFolderExists / pdfNextFolder (lib/pdfImport.js, which shells out to Poppler
+// and LibreOffice), then answers the builder through localStorage[returnKey] ({ markdown } | { canceled }).
 document.addEventListener('DOMContentLoaded', () => {
   const status = document.getElementById('status');
   const closeBtn = document.getElementById('closeBtn');
@@ -22,7 +23,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const libreofficeRecheckBtn = document.getElementById('libreofficeRecheckBtn');
 
   const FOLDER_HINT = folderNameNoteEl.textContent;
-  const ADVANCED_STORAGE_KEY = 'addmedia.bulkPdfAdvanced';
+  const ADVANCED_STORAGE_KEY = 'mediaImport.bulkPdfAdvanced';
+  const LEGACY_ADVANCED_STORAGE_KEY = 'addmedia.bulkPdfAdvanced'; // before Add Media moved into core
   const LIBREOFFICE_DOWNLOAD_URL = 'https://www.libreoffice.org/download/download-libreoffice/';
   const LIBREOFFICE_MISSING = 'LibreOffice was not found. See the note above.';
 
@@ -30,7 +32,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const slug = urlParams.get('slug');
   const mdFile = urlParams.get('md');
   const returnKey = urlParams.get('returnKey');
-  const tagType = urlParams.get('tagType') || 'normal';
 
   // pdfPath: a PDF to import directly; sourcePath: a PowerPoint file converted with LibreOffice.
   let pdfPath = null;
@@ -61,7 +62,8 @@ document.addEventListener('DOMContentLoaded', () => {
     advancedFields.forEach((el) => { el.hidden = !show; });
   };
   try {
-    advancedToggle.checked = localStorage.getItem(ADVANCED_STORAGE_KEY) === '1';
+    advancedToggle.checked = (localStorage.getItem(ADVANCED_STORAGE_KEY)
+      ?? localStorage.getItem(LEGACY_ADVANCED_STORAGE_KEY)) === '1';
   } catch {
     advancedToggle.checked = false;
   }
@@ -75,7 +77,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  if (!window.electronAPI?.pluginTrigger) {
+  const api = window.electronAPI?.mediaImport;
+  if (!api) {
     setStatus('This action is only available in the desktop app.', 'error');
     selectBtn.disabled = true;
     return;
@@ -129,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const getNextFolderName = async () => {
     try {
-      const result = await window.electronAPI.pluginTrigger('addmedia', 'get-next-folder-name', { slug });
+      const result = await api.pdfNextFolder({ slug });
       return result?.folderName || 'pdf_import_01';
     } catch (err) {
       return 'pdf_import_01';
@@ -152,10 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return false;
     }
     try {
-      const result = await window.electronAPI.pluginTrigger('addmedia', 'check-folder-exists', {
-        slug,
-        folderName: trimmed
-      });
+      const result = await api.pdfFolderExists({ slug, folderName: trimmed });
       if (result?.exists) {
         setFolderError('This folder already exists. Choose a different name.');
         return false;
@@ -186,25 +186,21 @@ document.addEventListener('DOMContentLoaded', () => {
     helpBtn.hidden = true;
 
     try {
-      const result = await window.electronAPI.pluginTrigger('addmedia', 'bulk-pdf-select', {
+      const result = await api.pdfSelect({
         slug,
         mdFile,
         allowPowerPoint: true
       });
 
-      if (!result || result === 1) {
-        setStatus('File selection failed (plugin not loaded). Restart the app.', 'error');
-        return;
-      }
-      if (result.canceled) {
+      if (result?.canceled) {
         setStatus('Selection canceled.');
         return;
       }
-      if (!result.success) {
-        helpBtn.hidden = !result.missingPoppler;
-        setStatus(result.missingPoppler
+      if (!result?.success) {
+        helpBtn.hidden = !result?.missingPoppler;
+        setStatus(result?.missingPoppler
           ? 'Poppler was not found. Install it to import PDFs.'
-          : `Error: ${result.error || 'File selection failed.'}`, 'error');
+          : `Error: ${result?.error || 'File selection failed.'}`, 'error');
         return;
       }
 
@@ -238,18 +234,11 @@ document.addEventListener('DOMContentLoaded', () => {
   selectPptxBtn.addEventListener('click', async () => {
     setBusy(true);
     try {
-      const result = await window.electronAPI.pluginTrigger('addmedia', 'bulk-pptx-select', {
-        slug,
-        mdFile
-      });
+      const result = await api.pdfSelectPptx({ slug, mdFile });
 
-      if (!result || result === 1) {
-        setStatus('PPTX selection failed (plugin not loaded). Restart the app.', 'error');
-        return;
-      }
-      if (result.canceled) return;
-      if (!result.success) {
-        setStatus(`Error: ${result.error || 'PPTX selection failed.'}`, 'error');
+      if (result?.canceled) return;
+      if (!result?.success) {
+        setStatus(`Error: ${result?.error || 'PPTX selection failed.'}`, 'error');
         return;
       }
       pptxPath = result.pptxPath || null;
@@ -291,10 +280,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'Converting PowerPoint with LibreOffice, then rendering pages… this can take a minute or two.'
         : 'Converting PDF pages… this can take a minute for large files.');
 
-      const result = await window.electronAPI.pluginTrigger('addmedia', 'bulk-import-pdf', {
+      const result = await api.pdfImport({
         slug,
         mdFile,
-        tagType,
         pdfPath,
         sourcePath,
         pptxPath,

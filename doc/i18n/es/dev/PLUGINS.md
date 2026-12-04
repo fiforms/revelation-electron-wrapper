@@ -104,7 +104,7 @@ Ejemplo de manifiesto:
 
 ```json
 {
-  "id": "addmedia",
+  "id": "bibletext",
   "plugin_version": "0.2.8",
   "min_revelation_version": "1.0.1beta"
 }
@@ -143,6 +143,8 @@ Campos de `plugin.js` que el cargador y el resto del wrapper sí leen:
 | `pluginButtons[]` | barra lateral | Entradas de la barra lateral (ver más abajo) |
 | `exportFormats[]` | ventana de exportación | Agrega formatos de exportación del plugin; se activan mediante `plugin-trigger` como `export_<id>` |
 | `pluginPeerCommandHandlers` | peerCommandClient | Manejan comandos personalizados de par maestro→seguidor (consulta [PEERING.md](PEERING.md)) |
+| `AppContext.openDialogWindow({ event, plugin, page, query, width, height })` | `lib/dialogWindow.js` | Abre una página del plugin como **ventana hija no modal de la ventana que la pidió** (el builder, no la ventana principal) y devuelve el foco a esa ventana al cerrarse. Úsalo en lugar de `new BrowserWindow` para diálogos de búsqueda o inserción |
+| `AppContext.pdfToolPathProviders.set(nombreDelPlugin, () => ({ pdftoppm, pdfinfo }))` | `lib/popplerResolver.js` | Aporta binarios de Poppler incluidos (`popplerpdf` lo hace). Se usa cuando las rutas de Ajustes están vacías |
 
 > **Seguridad: mantén las credenciales fuera de los navegadores.** `plugins.json` (servido en
 > `/plugins_<key>/plugins.json`) y la lista de plugins entregada a las páginas del constructor llevan el
@@ -217,6 +219,7 @@ module.exports = {
 
 Hooks de plugins del lado del navegador:
 - `getContentCreators(context)` (heredado)
+- `getMediaCreators(context)` (tarjetas de origen adicionales en el lightbox Insertar medios del builder; consulta [BUILDER_EXTENSIONS.md](BUILDER_EXTENSIONS.md))
 - `getBuilderTemplates(context)` (recomendado)
 - `getBuilderExtensions(context)` (host de extensiones de la interfaz del constructor)
 - `getSlideTools(context)` (menú Slide Markdown Tools y menú contextual del Rich Builder)

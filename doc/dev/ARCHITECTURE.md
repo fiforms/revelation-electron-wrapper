@@ -54,7 +54,7 @@ Three ideas explain most of the design:
 |------|------------------|
 | `main.js` | Entry point (~330 lines of wiring): startup/shutdown, `reload-servers` / `relaunch-app` IPC. Delegates to `lib/startupGuards.js`, `appResources.js`, `appContext.js`, `mainWindow.js`, `firstRunWizard.js` |
 | `preload*.js` | Five bridges — see §5 |
-| `lib/` (60 files) | Main-process modules — see §4 |
+| `lib/` (72 files) | Main-process modules — see §4 |
 | `http_admin/` | Admin pages served at `/admin/` — see §6 |
 | `plugins/` | 34 bundled plugins + generated `plugins.json` — see [PLUGINS.md](PLUGINS.md) and §8 |
 | `revelation/` | **Git submodule** — the framework (Vite server, compiler, Reveal.js runtime, themes, peer server) |
@@ -124,8 +124,10 @@ rebuilds the menu and plugin index, refreshes mDNS and recreates the main window
 The one shared object passed to every module's `register(ipcMain, AppContext)`:
 `win`, `hostURL` (always `'localhost'`), `hostLANURL`, `config`, `plugins{}`, `translations{}`,
 `mdnsPeers[]`, `pairedPeerCache`, `profileList[]`, `callbacks{}` (the `menu:*` action registry),
-`pluginPeerCommandHandlers`, `preload` / `presentationPreload` / `handoutPreload` paths, `currentMode`,
+`pluginPeerCommandHandlers`, `presentationUrlParamProviders`, `pdfToolPathProviders`,
+`preload` / `presentationPreload` / `handoutPreload` paths, `currentMode`,
 plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFactorToAllWindows`,
+`openDialogWindow` (a dialog parented to the window that sent the IPC request; `lib/dialogWindow.js`),
 `reloadServers`. Modules add fields at runtime (`allPluginFolders`, `presenterLiveRoomId`, …) — grep for
 `AppContext\.` before assuming a field exists.
 
@@ -155,7 +157,8 @@ plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFa
 | `configManager.js` | Load/save/migrate config; profiles; generates the access key, mDNS ids and **two** RSA keypairs (WordPress vs peer pairing — deliberately separate) |
 | `serverManager.js` | Vite lifecycle, port selection, LAN IP watcher, media tokens, `requestVite`, `writeRevealRemoteJSFile` |
 | `serverUrl.js` | `buildServerURL(host, port, https)` (used ~25×) |
-| `certManager.js`, `ffmpegResolver.js`, `libreofficeResolver.js`, `linuxFileIcon.js`, `updateChecker.js` | Self-signed cert; binary discovery; `.revel` icon/MIME on Linux; GitHub release check |
+| `certManager.js`, `ffmpegResolver.js`, `libreofficeResolver.js`, `popplerResolver.js`, `linuxFileIcon.js`, `updateChecker.js` | Self-signed cert; binary discovery (Poppler: Settings path → `AppContext.pdfToolPathProviders` → PATH); `.revel` icon/MIME on Linux; GitHub release check |
+| `dialogWindow.js` | `openDialogWindow`: dialog windows (core and plugin) as non-modal children of the requesting window, so closing one returns to the builder instead of raising the main window |
 | `gnomeWindowHelper.js`, `kwinWindowHelper.js`, `windowTitleToken.js` | Wayland placement (§9) |
 | `docsPresentationBuilder.js`, `themeThumbnailer.js`, `testPresentationInstaller.js` | Generates the in-app "readme" docs presentation; dev tools for theme thumbnails and a markdown fixture |
 
@@ -170,6 +173,7 @@ plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFa
 | `revelFormat.js` | `.revel` rules: prohibited extensions, SVG sanitizer, size limits, `planRevelContents`, read/write archive. No Electron dependency |
 | `openedPresentation.js`, `originMark.js` | Read-only open of a `.revel` into the transient `_current_open` slug; Mark-of-the-Web / quarantine propagation |
 | `mediaLibrary.js`, `mediaUsageScanner.js` | The `<presentationsDir>/_media` library: hash-store, sidecars, thumbnails, large variants, AV1→H.264 transcode queue; usage scan |
+| `mediaImport.js`, `pdfImport.js` | Media import into a presentation (`media-import:*` IPC, `electronAPI.mediaImport`): file, several images, drag-and-drop, unused files in the folder; PDF / PowerPoint pages via Poppler + LibreOffice with speaker notes. Formerly the `addmedia` plugin |
 | `presentationManifest.js` | `manifest.json` builder (presentationId, per-file sha1) |
 | `presentationSyncPeers.js`, `presentationSyncPlan.js` | Per-machine sync peer store; pure 3-way plan `computeSyncPlan` (used by `wordpress_publish`) |
 
@@ -181,13 +185,13 @@ plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFa
 | `revelationModules.js` | Loads a pure module from the submodule's `server/` folder (checkout, or `resources/revelation` when packaged; never the userData mirror) |
 | `peerHttp.js`, `peerPairing.js`, `peerFollowers.js`, `peerCommandClient.js`, `mdnsManager.js` | Follower HTTP client; pairing; master-side follower store; follower Socket.IO client + master fan-out; Bonjour browse/publish |
 | `lanAddress.js` | Choosing LAN addresses: follower's ordered candidates for reaching a master (`peerHostCandidates`), master's own `hostLANURL` (`detectLANAddress`: default route unless VPN/virtual, else ranked adapters) |
-| `apiServer.js`, `presentationControlRoutes.js` | Control API server; core `/api/presentation/*` routes |
+| `apiServer.js`, `presentationControlRoutes.js`, `mediaApiRoutes.js` | Control API server; core `/api/presentation/*` and `/api/media/*` routes (`/api/addmedia/*` aliases) |
 | `pluginDirector.js` | Plugin load/register, ZIP install, `plugins.json`, plugin IPC |
 | `pluginConfigView.js` | Which plugin config reaches browsers: removes `secret: true` fields and `privateConfigKeys` from `plugins.json` and the browser-facing plugin list |
 
 ### 4.4 IPC
 
-There are ~94 channels. The authoritative lists are the preload files (renderer side) and
+There are ~110 channels. The authoritative lists are the preload files (renderer side) and
 `ipcMain.handle/on` calls (main side). Quick way to enumerate both:
 
 ```bash
@@ -197,7 +201,7 @@ grep -hoE "ipcRenderer\.(invoke|send|on)\('[^']+'" preload*.js | sort -u
 
 Ownership by file: `otherEventHandlers.js` (config, peers, displays, clipboard, macros, GNOME helper,
 misc), `mediaLibrary.js` (`hash-and-store-media`, `get-used-media`, `delete-media-item`, large-variant
-ops), `importPresentation.js` (`import-*`, `open-import-presentation`), `exportWindow.js`
+ops), `mediaImport.js` (`media-import:*`, including the PDF import), `importPresentation.js` (`import-*`, `open-import-presentation`), `exportWindow.js`
 (`export-presentation-images/-pdf-raster/-pptx`, `show-export-window`), `exportPresentation.js`
 (`export-presentation`), `pdfExport.js`, `presentationWindow.js` (`open/close/toggle-presentation`),
 `presentationBuilderWindow.js` (builder file ops), `createPresentation.js` (`create-presentation`,
@@ -262,6 +266,7 @@ imports and owns the single mutable `state` (`frontmatter`, `stacks[h][v] = {top
 |---------|---------|
 | Model ↔ markdown | `markdown.js` (split/join, `parseSlide`/`buildSlide`, front matter), `document.js` (`getFullMarkdown`), `presentation.js` (load/save/reparse) |
 | Editing | `slides.js` (stack mutations, list, multi-select, column mode), `editor-actions.js`, `notes-editor.js` + `notes-markdown.js` + `color-spans.js`, `properties.js`, `smart-paste.js`, `variants.js`, `timings.js`, `tint.js` (adapter over `http_admin/shared/gradient-picker.js`), `content.js`, `media.js`, `menus.js`, `layout.js`, `labels.js`, `readonly.js` |
+| Media | `media-insert.js` (Insert Media lightbox: placement, this computer, media library in an iframe of `http_admin/media-import/library-picker.html`, `getMediaCreators` plugin sources, several images / PDF or PowerPoint / unused files as new slides), `media-drop.js` (file drag-and-drop), `media.js` (media/audio/macro/tint menus, `insertPickedMedia`) |
 | Preview | `preview.js`: writes `__builder_temp.md`, iframe URL, token-guarded postMessage bridge, peer push (see [BUILDER.md](BUILDER.md)) |
 | History | `history.js`: snapshot undo/redo, owns Ctrl+Z/Y in the capture phase |
 | Extensibility | `extensions-host.js`: `window.RevelationBuilderHost` (API version 2) |
@@ -272,7 +277,8 @@ the temp file over IPC → Vite HMR reloads the preview iframe → iframe events
 
 **Plugin extension points** (client-side, `window.RevelationPlugins[name]`): `getBuilderExtensions`
 (modes/panels/overlays/toolbar/shortcuts/navigator renderers), `getBuilderTemplates`, `getContentCreators`
-(legacy but still used by `bibletext`, `hymnary`, `adventisthymns`, `addmedia`), `getSlideTools`,
+(legacy but still used by `bibletext`, `hymnary`, `adventisthymns`), `getMediaCreators` (sources in the
+Insert Media lightbox, e.g. `virtualbiblesnapshots`), `getSlideTools`,
 `onBuilderSmartPaste`. The host API and event list are documented in the header of
 `http_admin/builder/extensions-host.js`; the plugin-author guide is [BUILDER_EXTENSIONS.md](BUILDER_EXTENSIONS.md).
 
@@ -318,7 +324,7 @@ Full contract: [PLUGINS.md](PLUGINS.md).
 
 | Group | Plugins |
 |-------|---------|
-| Content sources | `addmedia`, `bibletext`, `bibletext-live`, `bibleworld`, `flickr`, `hymnary`, `adventisthymns`, `virtualbiblesnapshots`, `immich`, `mediashare`, `ontime`, `resources` |
+| Content sources | `bibletext`, `bibletext-live`, `bibleworld`, `flickr`, `hymnary`, `adventisthymns`, `virtualbiblesnapshots`, `immich`, `mediashare`, `ontime`, `resources` |
 | Output | `screenstream` (RIST screen stream via ffmpeg) |
 | Slide syntax and rendering | `appearance`, `highlight`, `mathjax`, `revealchart`, `lowerthirds`, `widgets` (+ `overlaywidgets` submodule), `credit_ccli`, `divideslides`, `infopanel`, `mediafx` |
 | Builder extensions | `richbuilder`, `slidesorter`, `mdvalidate`, `compactor` |
@@ -385,7 +391,9 @@ builds the WordPress zip; `npm run dist-*` wraps that with `scripts/package.js`
 | Add a builder tool/panel | a plugin's `getBuilderExtensions`; or new module under `http_admin/builder/` wired in `events.js` |
 | Change slide markdown syntax | `revelation/js/compiler/` (see [revelation/doc/ARCHITECTURE.md](../../revelation/doc/ARCHITECTURE.md)) |
 | Add a server route | `revelation/vite.plugins.js` (note the trust tier — [SECURITY.md](../../revelation/doc/SECURITY.md)) |
-| Add a control-API route | `lib/presentationControlRoutes.js`, or a plugin `api-server.js` |
+| Add a control-API route | `lib/presentationControlRoutes.js` (or `mediaApiRoutes.js` for the media library), or a plugin `api-server.js` |
+| Change how media is inserted or imported | builder: `http_admin/builder/media-insert.js` (lightbox), `media-drop.js`, `media.js`; main process: `lib/mediaImport.js`, `lib/pdfImport.js`; PDF window `http_admin/media-import/bulk-pdf.*`; Poppler lookup `lib/popplerResolver.js` |
+| Open a dialog window from a plugin or `lib/` | `AppContext.openDialogWindow({ event, plugin, page, query })` (`lib/dialogWindow.js`); not a `BrowserWindow` with `parent: AppContext.win` |
 | Change peer pairing/auth | `revelation/server/peer-protocol.js` (signature constructions, shared by both sides) and `revelation/server/peer-server.js` (master endpoints) |
 | Change which Bibles ship or can be downloaded | `scripts/prepackage.js` `BUNDLED_BIBLES` (release build); `plugins/bibletext/bibleDownloader.js` (collection manifest URL, NET source, eBible/Door43 installs), `ebibleCatalog.js` (the eBible catalog and the hand-picked `RECOMMENDED` list: each row's old identifiers and the files it replaces), `bibleGroups.js` (language groups), `usfm.js` (USFM parsing), `usfmSource.js` (USFM zip → Bible JSON), `bibleSchema.js` (cache shape + `SCHEMA_VERSION`; bump it when a converter changes so caches rebuild), `bibleCache.js` (gzipped text cache + per-book word-data files); on the CDN, `bibles/make-manifest.js`; the first-run step is in `http_admin/first-run-language.html` |
 | Translate a string | `http_admin/locales/translations.json` (app chrome) or the plugin's `locales/translations.json` |
