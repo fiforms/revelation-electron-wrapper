@@ -278,6 +278,8 @@ app.whenReady().then(async () => {
   // Rebuild the in-app documentation presentation if the app version changed
   ensureDocumentationPresentation(AppContext, { appVersion: app.getVersion(), wrapperRoot: __dirname, pluginsDir: pluginDirector.resolvePluginFolder(AppContext) });
 
+  // Replace the sync LAN-address guess with the default-route address before anything hands it out.
+  AppContext.hostLANURL = await serverManager.detectHostURL(AppContext.config.mode);
   // Start the Vite server and the networking services (LAN IP watcher, mDNS, peer sync, control API)
   await serverManager.startServers(AppContext.config.mode, AppContext);
   serverManager.startIPWatcher(AppContext);

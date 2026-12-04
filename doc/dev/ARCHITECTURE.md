@@ -105,7 +105,8 @@ presentations dir, access key, plugin dir, admin dir and ffmpeg path to the Vite
    `X.register(ipcMain, AppContext)` for 18 modules; take the single-instance lock and wire `open-file`
    (`.revel`).
 2. **`app.whenReady()`:** splash → resolve ffmpeg → first-run language prompt (may relaunch) → regenerate
-   the docs presentation if the app version changed → `serverManager.startServers` → IP watcher →
+   the docs presentation if the app version changed → `serverManager.detectHostURL` (LAN address) →
+   `serverManager.startServers` → IP watcher →
    `mdnsManager.refresh` → `peerCommandClient.start` → `apiServer.start` →
    `openedPresentation.cleanupOnStartup` → create the main window → hand off from splash → apply menu,
    zoom, URL-publish, always-open screens → update check.
@@ -179,6 +180,7 @@ plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFa
 | `peerAuth.js` | Re-exports `revelation/server/peer-protocol.js` (RSA keygen, fingerprints, domain-separated signatures, protocol v2) through `revelationModules.js`; the master uses the same file |
 | `revelationModules.js` | Loads a pure module from the submodule's `server/` folder (checkout, or `resources/revelation` when packaged; never the userData mirror) |
 | `peerHttp.js`, `peerPairing.js`, `peerFollowers.js`, `peerCommandClient.js`, `mdnsManager.js` | Follower HTTP client; pairing; master-side follower store; follower Socket.IO client + master fan-out; Bonjour browse/publish |
+| `lanAddress.js` | Choosing LAN addresses: follower's ordered candidates for reaching a master (`peerHostCandidates`), master's own `hostLANURL` (`detectLANAddress`: default route unless VPN/virtual, else ranked adapters) |
 | `apiServer.js`, `presentationControlRoutes.js` | Control API server; core `/api/presentation/*` routes |
 | `pluginDirector.js` | Plugin load/register, ZIP install, `plugins.json`, plugin IPC |
 | `pluginConfigView.js` | Which plugin config reaches browsers: removes `secret: true` fields and `privateConfigKeys` from `plugins.json` and the browser-facing plugin list |

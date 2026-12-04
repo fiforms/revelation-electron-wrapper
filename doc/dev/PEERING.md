@@ -191,7 +191,7 @@ Published TXT payload:
 
 ---
 
-> **Implementation-specific note:** Host selection prefers first discovered IPv4 address and falls back to `service.host`. Previously paired instance IDs are re-verified on mDNS `up` via `/peer/challenge` (follower-authenticated, see below) before being accepted as online.
+> **Implementation-specific note:** Host selection is `peerHostCandidates` in `lib/lanAddress.js`. Order: an explicit IPv4 host (typed for pair-by-IP, or the address verified before), the source address of the mDNS reply (`service.referer`; present even when the reply carried no A records), advertised IPv4 addresses on a subnet shared with one of the follower's real (non-virtual) adapters, other advertised addresses, link-local ones, and the `.local` name last. Addresses the follower owns itself (e.g. a shared Docker bridge) are skipped. Pairing (`/peer/public-key`, checked against the advertised hostname and instance id) and re-verification (`/peer/challenge`, checked against the pinned key) try candidates in order with a 4 s timeout each and keep the first that proves to be the master; a "pairing revoked" answer is acted on only if no candidate verifies. The runtime peer cache stores the verified address, not the `.local` name: the socket connection, pushed presentation URLs (rewritten to the master's address) and screenstream all use it, and a `.local` name there would be re-resolved by every connection and asset load. Previously paired instance IDs are re-verified on mDNS `up` via `/peer/challenge` (follower-authenticated, see below) before being accepted as online.
 
 ---
 
