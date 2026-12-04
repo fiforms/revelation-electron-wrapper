@@ -121,7 +121,7 @@ Media Library helps you:
 - Delete or manage existing media assets
 - Reuse the same media across many presentations
 
-The Add Media workflow can also import external sources (including formats like PDF/PPTX, depending on tool availability and plugin configuration).
+The builder's **Insert Media** lightbox adds media to slides, including PDF and PowerPoint pages (see [Inserting Media](BUILDER_REFERENCE.md#builder-media)).
 
 For PDF import setup details, see [doc/dev/README-PDF.md](dev/README-PDF.md).
 

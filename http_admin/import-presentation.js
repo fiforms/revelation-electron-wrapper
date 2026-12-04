@@ -3,8 +3,8 @@
  *
  * Two tabs: "revelation" (import a .zip via electronAPI.selectImportPresentationZip /
  * importPresentationZip, or a published presentation URL via importPresentationFromUrl) and
- * "pdf" (PDF / PowerPoint: createPresentation, then the addmedia plugin's `bulk-import-pdf`
- * through pluginTrigger, then exportImages for the thumbnail and openPresentationBuilder).
+ * "pdf" (PDF / PowerPoint: createPresentation, then electronAPI.mediaImport.pdfImport (lib/pdfImport.js),
+ * then exportImages for the thumbnail and openPresentationBuilder).
  * PowerPoint needs LibreOffice (electronAPI.detectLibreOffice).
  * i18n: loads /js/translate.js (classic script, before this module); static text uses
  * data-translate in the HTML, placeholders/dynamic strings go through t()/tf() here
@@ -375,8 +375,8 @@ async function runRevelationImport() {
 }
 
 // ---------------------------------------------------------------------------
-// PDF / PowerPoint import: create a new presentation, then reuse the addmedia
-// plugin's PDF import (same path as Add Content -> PDF in the builder).
+// PDF / PowerPoint import: create a new presentation, then run the core PDF import
+// (lib/pdfImport.js, the same one the builder's PDF import window uses).
 // ---------------------------------------------------------------------------
 
 const PDF_THUMBNAIL = { width: 853, height: 480, delay: 2 };
@@ -395,15 +395,12 @@ function titleFromFilename(filename) {
     .trim();
 }
 
-async function callAddMedia(invoke, data) {
-  if (!window.electronAPI?.pluginTrigger) {
+// name: a method of electronAPI.mediaImport (pdfSelect, pdfSelectPptx, pdfImport).
+async function callPdfImport(name, data) {
+  if (!window.electronAPI?.mediaImport) {
     throw new Error(t('PDF import is only available in the desktop app.'));
   }
-  const res = await window.electronAPI.pluginTrigger('addmedia', invoke, data);
-  if (res === 1 || res === undefined) {
-    throw new Error(t('The Add Media plugin is not loaded. Enable it in Settings and restart the app.'));
-  }
-  return res;
+  return window.electronAPI.mediaImport[name](data);
 }
 
 function showPopplerHelp(show) {
@@ -507,7 +504,7 @@ pdfChooseBtn.addEventListener('click', async () => {
   setBusy(true);
   showPopplerHelp(false);
   try {
-    const res = await callAddMedia('bulk-pdf-select', { standalone: true, allowPowerPoint: true });
+    const res = await callPdfImport('pdfSelect', { standalone: true, allowPowerPoint: true });
     if (res?.canceled) {
       setStatus(t('File selection canceled.'));
       return;
@@ -559,7 +556,7 @@ pdfChooseBtn.addEventListener('click', async () => {
 pptxChooseBtn.addEventListener('click', async () => {
   setBusy(true);
   try {
-    const res = await callAddMedia('bulk-pptx-select', { standalone: true });
+    const res = await callPdfImport('pdfSelectPptx', { standalone: true });
     if (res?.canceled) return;
     if (!res?.success) {
       setStatus(tf('PPTX selection failed: {error}', { error: res?.error || t('Unknown error') }), 'error');
@@ -642,7 +639,7 @@ async function runPdfImport() {
     setStatus(pdfState.sourcePath
       ? t('Converting PowerPoint with LibreOffice, then rendering pages… this can take a minute or two.')
       : t('Converting PDF pages… this can take a minute for large files.'));
-    const imported = await callAddMedia('bulk-import-pdf', {
+    const imported = await callPdfImport('pdfImport', {
       slug: createdSlug,
       mdFile: 'presentation.md',
       pdfPath: pdfState.pdfPath || null,

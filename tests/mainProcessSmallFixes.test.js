@@ -108,12 +108,12 @@ test('docs presentations: a plugin translation under plugins/<id>/i18n/<lang>/ b
       wrapperRoot: root,
       appVersion: '0.0.0-test'
     });
-    const en = result.generatedEntries.find((e) => e.key === 'plugins/addmedia/README.md');
-    const es = result.generatedEntries.find((e) => e.key === 'plugins/addmedia/i18n/es/README.md');
+    const en = result.generatedEntries.find((e) => e.key === 'plugins/bibletext/README.md');
+    const es = result.generatedEntries.find((e) => e.key === 'plugins/bibletext/i18n/es/README.md');
     assert.ok(en && es, 'both the English README and its plugin-local Spanish translation are published');
-    assert.strictEqual(es.outputFile, 'i18n/es/plugins/addmedia/README.md');
+    assert.strictEqual(es.outputFile, 'i18n/es/plugins/bibletext/README.md');
     const enText = fs.readFileSync(path.join(result.readmePresDir, en.outputFile), 'utf8');
-    assert.match(enText, /i18n\/es\/plugins\/addmedia\/README\.md: es/);
+    assert.match(enText, /i18n\/es\/plugins\/bibletext\/README\.md: es/);
   } finally {
     fs.rmSync(presentationsDir, { recursive: true, force: true });
   }

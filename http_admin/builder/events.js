@@ -168,6 +168,7 @@ import {
   resetPeerPushState
 } from './preview.js';
 import { savePresentation, loadPresentation, reparseFromFile } from './presentation.js';
+import { setupMediaDrop } from './media-drop.js';
 import { applyStaticLabels } from './labels.js';
 import { toggleSlideTimingRecording, updateRecordButtonLabel } from './timings.js';
 import { initBuilderExtensionsHost, loadBuilderExtensionsFromPlugins, dispatchBuilderKeyboardShortcut } from './extensions-host.js';
@@ -1066,6 +1067,7 @@ function initBuilderEvents() {
   setPeerSaveFn(() => savePresentation());
   initPeerPushButtons();
   setupStorageHandlers();
+  setupMediaDrop();
   setupCollapsiblePanels();
   setupNotesEditor();
   setupLayoutSwitcher();

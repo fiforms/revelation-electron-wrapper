@@ -1,6 +1,6 @@
 # Plugin Poppler PDF
 
-Este plugin incluye una carga útil local de Poppler y configura las rutas de herramientas PDF de Add Media cuando está habilitado.
+Este plugin incluye una carga útil local de Poppler y ofrece sus `pdftoppm` / `pdfinfo` a la importación de PDF del núcleo cuando está habilitado.
 
 Hay un ZIP del plugin por plataforma y arquitectura:
 
@@ -16,9 +16,8 @@ La pantalla de configuración de primera ejecución descarga e instala el adecua
 
 - Al registrarse, escanea esta carpeta en busca de cargas `poppler-*` compiladas para esta plataforma y arquitectura.
 - Selecciona la más nueva que contenga `pdftoppm`.
-- Escribe estos ajustes de Add Media en la configuración de la app:
-  - `pluginConfigs.addmedia.pdftoppmPath`
-  - `pluginConfigs.addmedia.pdfinfoPath`
+- Registra las rutas en `AppContext.pdfToolPathProviders` y no escribe nada en la configuración.
+- El núcleo (`lib/popplerResolver.js`) las usa cuando las rutas de pdftoppm y pdfinfo en Ajustes están vacías; las rutas escritas allí tienen prioridad.
 
 Estructuras de carga esperadas:
 
@@ -39,7 +38,7 @@ plugins/popplerpdf/poppler-26.09.0-macos-arm64/etc/fonts/fonts.conf
 
 ---
 
-En macOS, Add Media llama a los scripts envoltorio de `bin/`. Estos establecen
+En macOS, la importación de PDF llama a los scripts envoltorio de `bin/`. Estos establecen
 `FONTCONFIG_FILE` apuntando al `fonts.conf` incluido, porque fontconfig de conda-forge
 tiene compilada su ubicación de instalación y no puede encontrar su propia configuración una vez movido.
 poppler-data no se incluye en macOS por la misma razón. Solo importa para

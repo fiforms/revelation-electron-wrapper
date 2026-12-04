@@ -205,7 +205,12 @@ For deeper network behavior, see [doc/dev/PEERING.md](dev/PEERING.md).
 - Leave it blank to detect it automatically (usual install locations, Snap and Flatpak on Linux, then your `PATH`). The note under the field shows where it was found.
 - Set it only if LibreOffice is installed somewhere unusual. Without it, export the deck to PDF yourself and import the PDF.
 
-For PDF import setup (used by the Add Media plugin), see [doc/dev/README-PDF.md](dev/README-PDF.md).
+### Path to pdftoppm / Path to pdfinfo
+
+- The two Poppler tools used to import PDF files, and PowerPoint files after LibreOffice converts them.
+- Leave them blank to detect them automatically: the copy bundled by the **PopplerPDF** plugin on Windows and macOS, then your `PATH` (and Homebrew's folders on macOS). The note under the fields shows where they were found.
+
+For PDF import setup, see [doc/dev/README-PDF.md](dev/README-PDF.md).
 
 ## PIP
 
@@ -231,7 +236,7 @@ Actions: `pipToggle` (sends `X`), `previous` (`P`), `next` (`Space`), `blank` (`
 
 - Turn plugins on or off, and edit each plugin's settings.
 - Turning a plugin off removes its features from the app. Some plugin settings need an app restart, which **Apply and Relaunch** does for you.
-- For the meaning of a plugin's options, see its `README.md` (for example [plugins/addmedia/README.md](../plugins/addmedia/README.md)).
+- For the meaning of a plugin's options, see its `README.md` (for example [plugins/bibletext/README.md](../plugins/bibletext/README.md)).
 
 For technical plugin internals, see [doc/dev/PLUGINS.md](dev/PLUGINS.md).
 

@@ -320,22 +320,15 @@ const bibleTextPlugin = {
 
   api: {
     'open-bibletext-dialog': async (_event, params = {}) => {
-      const { slug, mdFile } = params;
-      const parentWindow = BrowserWindow.getFocusedWindow() || AppCtx.win;
-      const win = new BrowserWindow({
-        width: 900, height: 680, modal: true, parent: parentWindow,
-        webPreferences: { preload: AppCtx.preload }
+      // A child of the window that asked (the builder), so closing it returns there.
+      AppCtx.openDialogWindow({
+        event: _event,
+        plugin: 'bibletext',
+        page: 'search.html',
+        query: { slug: params.slug || '', md: params.mdFile || '', nosidebar: '1', returnKey: params.returnKey },
+        width: 900,
+        height: 680
       });
-      win.setMenu(null);
-      const key = AppCtx.config.key;
-      const query = new URLSearchParams({
-        slug: slug || '',
-        md: mdFile || '',
-        nosidebar: '1'
-      });
-      if (params.returnKey) query.set('returnKey', params.returnKey);
-      const url = `http://${AppCtx.hostURL}:${AppCtx.config.viteServerPort}/plugins_${key}/bibletext/search.html?${query.toString()}`;
-      win.loadURL(url);
     },
 
     'get-translations': async () => {

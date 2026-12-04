@@ -77,7 +77,7 @@ Wrapper docs (this repository):
 
 * [doc/dev/PLUGINS.md](doc/dev/PLUGINS.md) - plugin hooks used by the builder/export pipeline
 * [doc/dev/PEERING.md](doc/dev/PEERING.md) - discovery and pairing behavior
-* [doc/dev/README-PDF.md](doc/dev/README-PDF.md) - PDF import setup (Poppler) for Add Media
+* [doc/dev/README-PDF.md](doc/dev/README-PDF.md) - PDF and PowerPoint import setup (Poppler)
 * [doc/dev/BUILDING.md](doc/dev/BUILDING.md) - packaging and installer build instructions
 * [doc/dev/BUILDER.md](doc/dev/BUILDER.md) - builder module internals
 * [doc/dev/BUILDER_EXTENSIONS.md](doc/dev/BUILDER_EXTENSIONS.md) - plugin author guide for extending the builder

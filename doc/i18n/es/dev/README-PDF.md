@@ -14,7 +14,7 @@
 
 ## Resumen
 
-Esta guía explica cómo instalar Poppler y configurar el plugin Add Media para que las páginas PDF puedan importarse como diapositivas.
+Esta guía explica cómo instalar Poppler para que las páginas PDF (y las diapositivas de PowerPoint, convertidas por LibreOffice) puedan importarse como diapositivas.
 
 ---
 
@@ -22,19 +22,16 @@ Esta guía explica cómo instalar Poppler y configurar el plugin Add Media para 
 
 ## Configurar rutas en la app
 
-Si el plugin `popplerpdf` está habilitado e incluye un payload de Poppler empaquetado, estos valores se rellenan automáticamente para Add Media al iniciar.
+En la mayoría de los casos la app encuentra Poppler sola: la copia incluida en el plugin `popplerpdf` (Windows y macOS), luego tu `PATH` y, en macOS, las carpetas de Homebrew.
 
-En caso contrario, configura manualmente:
+Para definir las rutas tú mismo:
 
 1. Abre la ventana de configuración de la app.
-2. Ve a la sección Plugins.
-3. Busca el plugin Add Media.
-4. Completa:
-- `pdftoppmPath`
-- `pdfinfoPath`
-5. Guarda la configuración y reinicia la app.
+2. Ve a la pestaña **Folders & Paths** (Carpetas y Rutas).
+3. Completa **Path to pdftoppm** y **Path to pdfinfo** con las rutas completas de los binarios. La nota bajo los campos muestra lo que se encontró.
+4. Guarda. La siguiente importación usa las rutas nuevas; no hace falta reiniciar.
 
-Usa rutas completas de los binarios.
+Las rutas escritas aquí tienen prioridad sobre la copia incluida.
 
 ---
 
@@ -62,13 +59,13 @@ https://github.com/oschwartz10612/poppler-windows/releases
 <unzipped>\poppler-<version>\Library\bin\pdfinfo.exe
 ```
 
-4. Pega esas rutas completas en la configuración del plugin Add Media.
+4. Pega esas rutas completas en **Settings → Folders & Paths**.
 
 Ejemplo:
 
 ```text
-pdftoppmPath = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdftoppm.exe
-pdfinfoPath  = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdfinfo.exe
+Path to pdftoppm = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdftoppm.exe
+Path to pdfinfo  = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdfinfo.exe
 ```
 
 ---
@@ -86,9 +83,9 @@ which pdftoppm
 which pdfinfo
 ```
 
-Add Media también busca en `/opt/homebrew/bin` y `/usr/local/bin`, por lo que esto
-normalmente funciona después de reiniciar la app. Si no funciona, usa las rutas resultantes
-en la configuración del plugin. En Apple Silicon suele ser:
+La app también busca en `/opt/homebrew/bin` y `/usr/local/bin`, por lo que esto
+normalmente funciona enseguida. Si no funciona, escribe las rutas resultantes en
+**Settings → Folders & Paths**. En Apple Silicon suele ser:
 
 ```text
 /opt/homebrew/bin/pdftoppm
@@ -129,5 +126,5 @@ Rutas típicas:
 
 ## Solución de problemas
 
-- Si la importación de PDF no puede ejecutar Poppler, verifica ambas rutas y reinicia la app.
+- Si la importación de PDF no puede ejecutar Poppler, revisa ambas rutas en **Settings → Folders & Paths**.
 - Asegúrate de que ambos binarios existan y sean ejecutables.

@@ -6,6 +6,7 @@
  * - Add Content menu
  * - Storage handlers
  *
+ * Core entries (coreContentCreators: Images and Media, PDF / PowerPoint import) come first.
  * Plugin hooks consumed: getBuilderTemplates() (in-page, returns markdown/stacks via
  * insertContent) and getContentCreators() (legacy: opens a plugin window that answers
  * through localStorage[returnKey], received as a `storage` event). Uses
@@ -26,6 +27,7 @@ import {
 import { setStatus } from './app-state.js';
 import { extractFrontMatter, parseSlides, getNoteSeparatorFromFrontmatter } from './markdown.js';
 import { insertSlideStacksAtPosition } from './slides.js';
+import { openMediaInsertDialog, openPdfImportWindow } from './media-insert.js';
 
 let contentCreators = [];
 let contentCreatorsReady = false;
@@ -114,8 +116,17 @@ function getPluginKey() {
   return match ? match[1] : null;
 }
 
+// Built-in entries, listed before the plugins' (media-insert.js).
+function coreContentCreators() {
+  if (!window.electronAPI?.mediaImport) return [];
+  return [
+    { kind: 'core', id: 'media', label: tr('🖼️ Images and Media…'), run: () => openMediaInsertDialog('body') },
+    { kind: 'core', id: 'pdf', label: tr('📄 Import PDF or PowerPoint…'), run: () => openPdfImportWindow() }
+  ];
+}
+
 function collectContentCreators() {
-  if (!window.RevelationPlugins) return [];
+  if (!window.RevelationPlugins) return coreContentCreators();
   const plugins = Object.entries(window.RevelationPlugins)
     .map(([name, plugin]) => ({
       name,
@@ -123,7 +134,7 @@ function collectContentCreators() {
       priority: plugin.priority ?? 999
     }))
     .sort((a, b) => a.priority - b.priority);
-  const creators = [];
+  const creators = coreContentCreators();
   for (const { name, plugin } of plugins) {
     if (typeof plugin.getBuilderTemplates === 'function') {
       const items = plugin.getBuilderTemplates({ slug, md: mdFile, mdFile, dir });
@@ -179,7 +190,7 @@ async function loadContentCreators() {
     contentCreatorsReady = true;
   } catch (err) {
     console.warn('Failed to load builder plugins:', err);
-    contentCreators = [];
+    contentCreators = coreContentCreators();
     contentCreatorsReady = true;
   } finally {
     contentCreatorsLoading = false;
@@ -276,11 +287,18 @@ async function runBuilderTemplateCreator(creator, insertAt) {
   setStatus(tr('Content inserted.'));
 }
 
-async function runLegacyContentCreator(creator, insertAt) {
+// A localStorage key a dialog window answers through with slides ({ markdown } | { stacks } |
+// { canceled }); handleContentInsertStorage inserts them at `insertAt`.
+function createContentReturnKey(insertAt = { ...state.selected }) {
   const returnKey = `addcontent:builder:${slug}:${mdFile}:${Date.now()}`;
   prunePendingReturns(pendingContentInsert);
   pendingContentInsert.set(returnKey, { insertAt, createdAt: Date.now() });
   localStorage.removeItem(returnKey);
+  return returnKey;
+}
+
+async function runLegacyContentCreator(creator, insertAt) {
+  const returnKey = createContentReturnKey(insertAt);
   await creator.action({
     slug,
     mdFile,
@@ -290,6 +308,10 @@ async function runLegacyContentCreator(creator, insertAt) {
 }
 
 async function runContentCreator(creator) {
+  if (creator.kind === 'core') {
+    await creator.run();
+    return;
+  }
   const insertAt = { ...state.selected };
   if (creator.kind === 'builder-template') {
     await runBuilderTemplateCreator(creator, insertAt);
@@ -346,5 +368,7 @@ export {
   closeAddContentMenu,
   loadContentCreators,
   handleContentInsertStorage,
-  triggerContentCreatorByPlugin
+  triggerContentCreatorByPlugin,
+  insertSlidesFromMarkdown,
+  createContentReturnKey
 };

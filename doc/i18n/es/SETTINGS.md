@@ -204,7 +204,12 @@ Para un comportamiento de red más detallado, consulta [doc/dev/PEERING.md](dev/
 - Déjalo en blanco para detectarlo automáticamente (ubicaciones de instalación habituales, Snap y Flatpak en Linux, y luego tu `PATH`). La nota bajo el campo muestra dónde se encontró.
 - Defínelo solo si LibreOffice está instalado en un lugar poco habitual. Sin él, exporta la presentación a PDF tú mismo e importa el PDF.
 
-Para la configuración de la importación de PDF (usada por el plugin Add Media), consulta [doc/dev/README-PDF.md](dev/README-PDF.md).
+### Path to pdftoppm / Path to pdfinfo
+
+- Las dos herramientas de Poppler usadas para importar archivos PDF, y archivos de PowerPoint después de que LibreOffice los convierte.
+- Déjalas en blanco para detectarlas automáticamente: la copia incluida en el plugin **PopplerPDF** en Windows y macOS, luego tu `PATH` (y las carpetas de Homebrew en macOS). La nota bajo los campos muestra dónde se encontraron.
+
+Para la configuración de la importación de PDF, consulta [doc/dev/README-PDF.md](dev/README-PDF.md).
 
 ## PIP
 
@@ -232,7 +237,7 @@ Acciones: `pipToggle` (envía `X`), `previous` (`P`), `next` (`Space`), `blank` 
 
 - Activa o desactiva plugins y edita la configuración de cada plugin.
 - Desactivar un plugin elimina sus funciones de la app. Algunas configuraciones de plugins requieren reiniciar la app, lo cual hace **Apply and Relaunch** por ti.
-- Para el significado de las opciones de un plugin, consulta su `README.md` (por ejemplo [plugins/addmedia/README.md](../plugins/addmedia/README.md)).
+- Para el significado de las opciones de un plugin, consulta su `README.md` (por ejemplo [plugins/bibletext/README.md](../plugins/bibletext/README.md)).
 
 Para los detalles técnicos internos de los plugins, consulta [doc/dev/PLUGINS.md](dev/PLUGINS.md).
 
