@@ -1,0 +1,56 @@
+name: build-popplerpdf-macos
+
+# Builds only the PopplerPDF plugin zips for macOS (arm64 + x64) with scripts/build-popplerpdf-mac.js and
+# scripts/dist-popplerpdf.js, then prints each zip's SHA-256 (also in the job summary) for lib/downloadablePlugins.json.
+# Artifacts: popplerpdf-plugin-macos-arm64, popplerpdf-plugin-macos-x64. Attach them to the GitHub release.
+# The full DMG build (build-macos.yml) makes the same zips; use this one when only Poppler changed.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  popplerpdf:
+    name: popplerpdf-macos-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      # The Poppler scripts only need archiver (lib/zipWriter.js); skip Electron and blob downloads.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build PopplerPDF payload
+        run: npm run build-popplerpdf-mac -- --arch=${{ matrix.arch }}
+
+      - name: Zip plugin
+        run: npm run dist-popplerpdf
+
+      - name: SHA-256
+        run: |
+          shasum -a 256 dist/PopplerPDF.Plugin.*.zip | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload PopplerPDF plugin
+        uses: actions/upload-artifact@v6
+        with:
+          name: popplerpdf-plugin-macos-${{ matrix.arch }}
+          path: dist/PopplerPDF.Plugin.*.macOS-${{ matrix.arch }}.zip
+          if-no-files-found: error
