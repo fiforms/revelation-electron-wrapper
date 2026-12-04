@@ -390,7 +390,8 @@ test('installBibleFile refuses non-Bibles, empty Bibles, bad extensions, bad gzi
   assert.deepStrictEqual(fs.readdirSync(dest), [], 'nothing was copied');
 
   // An odd file name is cleaned, never used to leave the folder.
-  const odd = write('..weird<name>.xml', moduleXml('Odd', 'odd'));
+  // (Windows cannot create a file name with < or >, so that part is POSIX-only.)
+  const odd = write(process.platform === 'win32' ? '..weird name.xml' : '..weird<name>.xml', moduleXml('Odd', 'odd'));
   const done = await downloader.installBibleFile({ srcPath: odd, destDir: dest });
   assert.strictEqual(path.dirname(done.file), dest);
   assert.ok(!/[<>]/.test(path.basename(done.file)) && !path.basename(done.file).startsWith('.'), path.basename(done.file));
@@ -1212,16 +1213,21 @@ test('removeInstalledBible removes a Bible, its metadata and its caches, and ref
   await localBibles.loadBibles(dir);
   fs.writeFileSync(path.join(dir, 'ebible-catalog.json'), '{}');
   fs.mkdirSync(path.join(dir, 'folder.xml'));
-  fs.symlinkSync(path.join(dir, 'other.usfm.zip'), path.join(dir, 'link.usfm.zip'));
+  // Creating a symlink needs a privilege on Windows; without it that case is left out.
+  let linked = true;
+  try { fs.symlinkSync(path.join(dir, 'other.usfm.zip'), path.join(dir, 'link.usfm.zip')); } catch (e) {
+    if (e.code !== 'EPERM' && e.code !== 'EACCES') throw e;
+    linked = false;
+  }
 
-  for (const bad of [undefined, null, 42, '', '../engx.usfm.zip', 'sub/engx.usfm.zip', '/etc/passwd', 'ebible-catalog.json', 'engx.info.json', 'engx.json.gz', 'missing.xml', 'folder.xml', 'link.usfm.zip']) {
+  for (const bad of [undefined, null, 42, '', '../engx.usfm.zip', 'sub/engx.usfm.zip', '/etc/passwd', 'ebible-catalog.json', 'engx.info.json', 'engx.json.gz', 'missing.xml', 'folder.xml', ...(linked ? ['link.usfm.zip'] : [])]) {
     assert.throws(() => downloader.removeInstalledBible({ destDir: dir, file: bad }), /not a Bible file|not in your Bibles folder/, String(bad));
   }
-  assert.ok(fs.existsSync(path.join(dir, 'engx.usfm.zip')) && fs.existsSync(path.join(dir, 'link.usfm.zip')), 'refusals remove nothing');
+  assert.ok(fs.existsSync(path.join(dir, 'engx.usfm.zip')) && (!linked || fs.existsSync(path.join(dir, 'link.usfm.zip'))), 'refusals remove nothing');
 
   assert.deepStrictEqual(downloader.removeInstalledBible({ destDir: dir, file: 'engx.usfm.zip' }), { removed: 'engx.usfm.zip' });
   const left = fs.readdirSync(dir).filter((f) => !/\.(?:usfm\.json\.gz|usfm\.runs)$/.test(f) || /^other/.test(f)).sort();
-  assert.deepStrictEqual(left, ['ebible-catalog.json', 'engx.json.gz', 'engx.xml', 'folder.xml', 'link.usfm.zip', 'other.usfm.json.gz', 'other.usfm.runs', 'other.usfm.zip']);
+  assert.deepStrictEqual(left, ['ebible-catalog.json', 'engx.json.gz', 'engx.xml', 'folder.xml', ...(linked ? ['link.usfm.zip'] : []), 'other.usfm.json.gz', 'other.usfm.runs', 'other.usfm.zip']);
   assert.ok(!fs.existsSync(path.join(dir, 'engx.info.json')) && !fs.existsSync(path.join(dir, 'engx.usfm.json.gz')) && !fs.existsSync(path.join(dir, 'engx.usfm.runs')));
   assert.ok(fs.existsSync(path.join(dir, 'engx.xml')) && fs.existsSync(path.join(dir, 'engx.json.gz')), 'a sibling in another format keeps its source and its own cache');
   fs.rmSync(dir, { recursive: true, force: true });
