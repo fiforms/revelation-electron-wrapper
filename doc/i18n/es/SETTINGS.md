@@ -28,6 +28,7 @@ Para una vista general de la app, consulta [doc/GUI_REFERENCE.md](GUI_REFERENCE.
 ### Preferred Display
 
 - Elige en qué monitor se abre la presentación.
+- **macOS con más de una pantalla:** active **Ajustes del Sistema → Escritorio y Dock → Mission Control → Los monitores tienen Spaces distintos** y luego cierre sesión y vuelva a entrar. Con la opción desactivada, una presentación a pantalla completa en un monitor deja en negro las demás pantallas. La pestaña Screens muestra un recordatorio bajo la lista en un Mac con varias pantallas.
 
 ### Window Zoom Factor
 

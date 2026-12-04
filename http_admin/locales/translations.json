@@ -500,6 +500,7 @@
     "Bundled with app:": "Incluido con la aplicación:",
     "none": "ninguno",
     "KDE Plasma detected: presentation windows are placed on the chosen display through KWin.": "KDE Plasma detectado: las ventanas de presentación se colocan en la pantalla elegida mediante KWin.",
+    "On macOS, turn on System Settings → Desktop & Dock → Mission Control → \"Displays have separate Spaces\" (then log out and back in). Otherwise a full-screen presentation blanks your other screens.": "En macOS, active Ajustes del Sistema → Escritorio y Dock → Mission Control → \"Los monitores tienen Spaces distintos\" (luego cierre sesión y vuelva a entrar). De lo contrario, una presentación a pantalla completa deja en negro las demás pantallas.",
     "Recommended Setup": "Configuración Recomendada",
     "A few optional add-ons make importing presentations work. You can do these now or later.": "Algunos complementos opcionales permiten importar presentaciones. Puede hacerlo ahora o más tarde.",
     "PDF Import (Poppler)": "Importación de PDF (Poppler)",
