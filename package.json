@@ -189,6 +189,16 @@
     "shell-quote": "^1.11.0",
     "pptxgenjs": {
       "image-size": "^2.0.3"
+    },
+    "archiver": {
+      "readdir-glob": "^4.0.0"
+    },
+    "tar": "^8.1.2",
+    "@electron/universal": {
+      "minimatch": "^11.0.10"
+    },
+    "app-builder-lib": {
+      "minimatch": "^11.0.10"
     }
   }
 }
