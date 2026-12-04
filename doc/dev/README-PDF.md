@@ -14,7 +14,7 @@
 
 ## Overview
 
-This guide explains how to install Poppler and configure the Add Media plugin so PDF pages can be imported as slides.
+This guide explains how to install Poppler so PDF pages (and PowerPoint slides, converted by LibreOffice) can be imported as slides.
 
 ---
 
@@ -22,19 +22,16 @@ This guide explains how to install Poppler and configure the Add Media plugin so
 
 ## Configure Paths in the App
 
-If the `popplerpdf` plugin is enabled and includes a bundled Poppler payload, these values are auto-filled for Add Media on startup.
+The app finds Poppler by itself in most cases: the copy bundled by the `popplerpdf` plugin (Windows and macOS), then your `PATH`, then on macOS Homebrew's folders.
 
-Otherwise, configure manually:
+To set the paths yourself:
 
 1. Open the app Settings window.
-2. Go to the Plugins section.
-3. Find the Add Media plugin.
-4. Fill in:
-- `pdftoppmPath`
-- `pdfinfoPath`
-5. Save settings and restart the app.
+2. Go to the **Folders & Paths** tab.
+3. Fill in **Path to pdftoppm** and **Path to pdfinfo** with the full paths of the binaries. The note under the fields shows what was found.
+4. Save. The next import uses the new paths; no restart is needed.
 
-Use full binary paths.
+Paths typed here take priority over the bundled copy.
 
 ---
 
@@ -62,13 +59,13 @@ https://github.com/oschwartz10612/poppler-windows/releases
 <unzipped>\poppler-<version>\Library\bin\pdfinfo.exe
 ```
 
-4. Paste those full paths into Add Media plugin settings.
+4. Paste those full paths into **Settings → Folders & Paths**.
 
 Example:
 
 ```text
-pdftoppmPath = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdftoppm.exe
-pdfinfoPath  = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdfinfo.exe
+Path to pdftoppm = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdftoppm.exe
+Path to pdfinfo  = C:\Tools\poppler\poppler-24.08.0\Library\bin\pdfinfo.exe
 ```
 
 ---
@@ -86,9 +83,9 @@ which pdftoppm
 which pdfinfo
 ```
 
-Add Media also looks in `/opt/homebrew/bin` and `/usr/local/bin`, so this
-usually works after restarting the app. If it doesn't, use the resulting paths
-in plugin settings. On Apple Silicon this is often:
+The app also looks in `/opt/homebrew/bin` and `/usr/local/bin`, so this
+usually works right away. If it doesn't, enter the resulting paths in
+**Settings → Folders & Paths**. On Apple Silicon this is often:
 
 ```text
 /opt/homebrew/bin/pdftoppm
@@ -129,5 +126,5 @@ Typical paths:
 
 ## Troubleshooting
 
-- If PDF import cannot run Poppler, verify both paths and restart the app.
+- If PDF import cannot run Poppler, check both paths in **Settings → Folders & Paths**.
 - Ensure both binaries exist and are executable.

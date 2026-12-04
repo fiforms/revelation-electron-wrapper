@@ -6,12 +6,35 @@
 
 ### Table of Contents
 
+* [Inserting Media](#builder-media)
 * [Keyboard Shortcuts](#builder-shortcuts)
   * [Presentation Actions](#builder-shortcuts-presentation)
   * [Slide Navigation](#builder-shortcuts-nav)
   * [Slide Editing](#builder-shortcuts-editing)
   * [Content Creators](#builder-shortcuts-plugins)
   * [Slide Sorter](#builder-shortcuts-sorter)
+
+---
+
+<a id="builder-media"></a>
+
+## Inserting Media
+
+The 🖼️ button (above the slide markdown, and in the Top Matter panel) opens **Insert Media** inside the builder. **Add Content → Images and Media…** and the rich editor's **Insert → Image…** open it too.
+
+1. Under **Insert as**, choose how the media is placed: image, fit to slide, background, background video without looping, sticky background (stays for the following slides), or audio played once or looped.
+2. Choose a source:
+   - **From this computer**: copies an image, video or audio file into the presentation folder.
+   - **Media library**: media shared between your presentations. Click an item, then give it a short name; it is added to the front matter under `media:` and the slide refers to it as `media:<name>`. You can also only add the name, without inserting it.
+   - Sources from plugins, such as **Virtual Bible Snapshots**, open their own window.
+3. Or add new slides after the selected one:
+   - **Several images**: one slide per image. More than three images go into a new `image_import_NN` folder.
+   - **PDF or PowerPoint**: one slide per page, rendered as an image, with the speaker notes of a PowerPoint file. Needs Poppler, and LibreOffice for PowerPoint and Keynote files (see [doc/dev/README-PDF.md](dev/README-PDF.md)). The pages go into a `pdf_import_NN` folder. **Add Content → Import PDF or PowerPoint…** opens the same window.
+   - **Unused files in this presentation**: a slide for each image or video in the presentation folder that no slide uses yet.
+
+You can also drag image, video and audio files onto the builder. Images are added as `![fit]` slides and videos as `![fill]` slides after the selected slide; audio goes into the selected slide as `:audio:play:`.
+
+Accepted files: images `jpg`, `jpeg`, `png`, `webp`, `gif`, `bmp`, `avif`; video `mp4`, `webm`, `mov`, `m4v`, `ogv`, `mkv`; audio `mp3`, `ogg`, `wav`, `m4a`, `aac`, `opus`, `flac` (and audio-only `webm` from the file picker). Audio file names cannot contain `:`.
 
 ---
 

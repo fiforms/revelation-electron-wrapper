@@ -95,7 +95,7 @@ Full per-file map: [doc/dev/ARCHITECTURE.md](doc/dev/ARCHITECTURE.md) §4. The o
 
 - Each plugin lives in `plugins/<name>/` with a `plugin-manifest.json`, a main-process `plugin.js`, and usually a browser-side `client.js`.
 - The loader is `lib/pluginDirector.js`: it `require`s `plugin.js` for each name in `config.plugins`, sets `plugin.version` from the manifest, orders by `priority`, and calls `register(AppContext)`.
-- **First-run enabled set** is the hard-coded `defaultPlugins` array in `lib/configManager.js`: `addmedia`, `bibletext`, `hymnary`, `virtualbiblesnapshots`, `resources`, `mediafx`, `compactor`, `richbuilder`, `slidesorter`, `mdvalidate`, `divideslides`. There is no `defaultEnabled` plugin field.
+- **First-run enabled set** is the hard-coded `defaultPlugins` array in `lib/configManager.js`: `bibletext`, `hymnary`, `virtualbiblesnapshots`, `resources`, `mediafx`, `compactor`, `richbuilder`, `slidesorter`, `mdvalidate`, `divideslides`. There is no `defaultEnabled` plugin field.
 - Plugins can be ZIP-installed at runtime; the manifest's `min_revelation_version` must not exceed the running app version.
 - Plugins reach the main process through `plugin-trigger` / `presentation-plugin-trigger` IPC (`api{}` / `presentationApi{}`), never by registering `ipcMain` handlers themselves.
 - **A plugin's `config` is written to `plugins.json` and served to browsers** (for `exposeToBrowser` plugins). Mark every credential in `configTemplate` with `secret: true` (or list it in `privateConfigKeys`) so `lib/pluginConfigView.js` keeps it out; a test fails on an unmarked credential-looking field. The main process still sees the full config.
@@ -225,7 +225,7 @@ Plugins with their own UI strings carry `locales/translations.json` alongside th
 
 The same file also translates the plugin's **manifest** strings (`title`, `description`, `collaboration_detail`) shown on Settings. Those are read by the main process in `pluginDirector.js` (`loadPluginLocale`), keyed by the English text in the manifest, and need no registration. Keep plugin-authored text in the plugin's own locales file — `http_admin/locales/translations.json` is for app UI chrome only.
 
-Several admin screens (`create.js`, import, add-media) have no translation hooks at all.
+Several admin screens (`create.js`, import, the PDF import window `http_admin/media-import/bulk-pdf.*`) have no translation hooks at all.
 
 ---
 

@@ -519,7 +519,9 @@ curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/bibletext/passage?ref=J
 
 ### Media Library API
 
-Base URL: `http://127.0.0.1:<port>/api/addmedia`
+Base URL: `http://127.0.0.1:<port>/api/media`
+
+The same endpoints are also served under `/api/addmedia/` (their name while this was the Add Media plugin); existing clients keep working.
 
 All requests require `?key=<access-key>` or the `X-Api-Key: <access-key>` header.
 
@@ -527,15 +529,15 @@ Use the search endpoint to find relevant media by keyword, then use the item end
 
 | Endpoint | Parameters | Description |
 |---|---|---|
-| `GET /api/addmedia/search` | `query` (required) | Search media by keyword against title, description, keywords, and original filename. Returns a YAML list of matches with `filename`, `title`, `mediatype`, `keywords`, and a short `description`. |
-| `GET /api/addmedia/item` | `filename` (required) | Returns a `text/yaml` snippet for the given media file, ready to paste directly under `media:` in front matter. The tag is deterministically generated. |
+| `GET /api/media/search` | `query` (required) | Search media by keyword against title, description, keywords, and original filename. Returns a YAML list of matches with `filename`, `title`, `mediatype`, `keywords`, and a short `description`. |
+| `GET /api/media/item` | `filename` (required) | Returns a `text/yaml` snippet for the given media file, ready to paste directly under `media:` in front matter. The tag is deterministically generated. |
 
 ---
 
 **Typical workflow:**
 
-1. `GET /api/addmedia/search?query=background` — find candidates
-2. `GET /api/addmedia/item?filename=<filename from search>` — get the YAML entry
+1. `GET /api/media/search?query=background` — find candidates
+2. `GET /api/media/item?filename=<filename from search>` — get the YAML entry
 3. Paste the returned YAML block under `media:` in the presentation front matter
 4. Reference it in slide content as `media:<tag>` (the tag is the key returned in step 2)
 
@@ -543,10 +545,10 @@ Use the search endpoint to find relevant media by keyword, then use the item end
 
 ```bash
 # Search for background media
-curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/addmedia/search?query=waterfall"
+curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/media/search?query=waterfall"
 
 # Get YAML snippet for a media file
-curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/addmedia/item?filename=0787c7d91d5bc289d61e9d985931fd16.mp4"
+curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/media/item?filename=0787c7d91d5bc289d61e9d985931fd16.mp4"
 ```
 
 ---
@@ -562,7 +564,7 @@ Searches the online VRBM (Virtual Resource & Background Media) catalogue and imp
 | Endpoint | Method | Parameters / Body | Description |
 |---|---|---|---|
 | `/api/virtualbiblesnapshots/search` | GET | `query` (required), `collection` (optional: `thumbs`, `videos`, `music`, `illustrations`), `maxResults` (default: 30) | Search the remote catalogue by keyword. Returns a YAML list of matching items. Each item includes all fields needed to identify it and to pass directly to the import endpoint. Results are cached for 1 hour. |
-| `/api/virtualbiblesnapshots/import?key=<access-key>` | POST | Form body `md5=<md5 from search results>` | Downloads the asset into the local `_media` library and returns a `text/yaml` snippet ready to paste directly under `media:` in front matter (same format as `GET /api/addmedia/item`). |
+| `/api/virtualbiblesnapshots/import?key=<access-key>` | POST | Form body `md5=<md5 from search results>` | Downloads the asset into the local `_media` library and returns a `text/yaml` snippet ready to paste directly under `media:` in front matter (same format as `GET /api/media/item`). |
 
 ---
 

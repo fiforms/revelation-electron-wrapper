@@ -523,7 +523,9 @@ curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/bibletext/passage?ref=J
 
 ### API de la biblioteca de medios
 
-URL base: `http://127.0.0.1:<port>/api/addmedia`
+URL base: `http://127.0.0.1:<port>/api/media`
+
+Los mismos endpoints también responden bajo `/api/addmedia/` (su nombre cuando esto era el plugin Add Media); los clientes existentes siguen funcionando.
 
 Todas las solicitudes requieren `?key=<access-key>` o el encabezado `X-Api-Key: <access-key>`.
 
@@ -531,15 +533,15 @@ Usa el endpoint de búsqueda para encontrar medios relevantes por palabra clave,
 
 | Endpoint | Parámetros | Descripción |
 |---|---|---|
-| `GET /api/addmedia/search` | `query` (requerido) | Busca medios por palabra clave en el título, la descripción, las palabras clave y el nombre de archivo original. Devuelve una lista YAML de coincidencias con `filename`, `title`, `mediatype`, `keywords` y una `description` corta. |
-| `GET /api/addmedia/item` | `filename` (requerido) | Devuelve un fragmento `text/yaml` para el archivo de medios dado, listo para pegar directamente bajo `media:` en el front matter. La etiqueta se genera de forma determinista. |
+| `GET /api/media/search` | `query` (requerido) | Busca medios por palabra clave en el título, la descripción, las palabras clave y el nombre de archivo original. Devuelve una lista YAML de coincidencias con `filename`, `title`, `mediatype`, `keywords` y una `description` corta. |
+| `GET /api/media/item` | `filename` (requerido) | Devuelve un fragmento `text/yaml` para el archivo de medios dado, listo para pegar directamente bajo `media:` en el front matter. La etiqueta se genera de forma determinista. |
 
 ---
 
 **Flujo de trabajo típico:**
 
-1. `GET /api/addmedia/search?query=background` — encontrar candidatos
-2. `GET /api/addmedia/item?filename=<filename from search>` — obtener la entrada YAML
+1. `GET /api/media/search?query=background` — encontrar candidatos
+2. `GET /api/media/item?filename=<filename from search>` — obtener la entrada YAML
 3. Pega el bloque YAML devuelto bajo `media:` en el front matter de la presentación
 4. Haz referencia a él en el contenido de la diapositiva como `media:<tag>` (la etiqueta es la clave devuelta en el paso 2)
 
@@ -547,10 +549,10 @@ Usa el endpoint de búsqueda para encontrar medios relevantes por palabra clave,
 
 ```bash
 # Search for background media
-curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/addmedia/search?query=waterfall"
+curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/media/search?query=waterfall"
 
 # Get YAML snippet for a media file
-curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/addmedia/item?filename=0787c7d91d5bc289d61e9d985931fd16.mp4"
+curl -H "x-api-key: your-key" "http://127.0.0.1:8900/api/media/item?filename=0787c7d91d5bc289d61e9d985931fd16.mp4"
 ```
 
 ---
@@ -566,7 +568,7 @@ Busca en el catálogo en línea VRBM (Virtual Resource & Background Media) e imp
 | Endpoint | Método | Parámetros / Cuerpo | Descripción |
 |---|---|---|---|
 | `/api/virtualbiblesnapshots/search` | GET | `query` (requerido), `collection` (opcional: `thumbs`, `videos`, `music`, `illustrations`), `maxResults` (predeterminado: 30) | Busca en el catálogo remoto por palabra clave. Devuelve una lista YAML de elementos coincidentes. Cada elemento incluye todos los campos necesarios para identificarlo y para pasarlo directamente al endpoint de importación. Los resultados se almacenan en caché durante 1 hora. |
-| `/api/virtualbiblesnapshots/import?key=<access-key>` | POST | Cuerpo de formulario `md5=<md5 from search results>` | Descarga el recurso a la biblioteca local `_media` y devuelve un fragmento `text/yaml` listo para pegar directamente bajo `media:` en el front matter (mismo formato que `GET /api/addmedia/item`). |
+| `/api/virtualbiblesnapshots/import?key=<access-key>` | POST | Cuerpo de formulario `md5=<md5 from search results>` | Descarga el recurso a la biblioteca local `_media` y devuelve un fragmento `text/yaml` listo para pegar directamente bajo `media:` en el front matter (mismo formato que `GET /api/media/item`). |
 
 ---
 

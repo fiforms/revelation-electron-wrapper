@@ -1,6 +1,6 @@
 # Poppler PDF Plugin
 
-This plugin carries a local Poppler payload and wires Add Media PDF tool paths when enabled.
+This plugin carries a local Poppler payload and offers its `pdftoppm` / `pdfinfo` to core PDF import when enabled.
 
 There is one plugin ZIP per platform and architecture:
 
@@ -16,9 +16,8 @@ The first-run setup screen downloads and installs the right one for the machine.
 
 - On register, it scans this folder for `poppler-*` payloads built for this platform and architecture.
 - It selects the newest one that contains `pdftoppm`.
-- It writes these Add Media settings into app config:
-  - `pluginConfigs.addmedia.pdftoppmPath`
-  - `pluginConfigs.addmedia.pdfinfoPath`
+- It registers the paths with `AppContext.pdfToolPathProviders` and writes nothing to the config.
+- Core (`lib/popplerResolver.js`) uses them when the Settings paths for pdftoppm and pdfinfo are empty; paths typed there win.
 
 Expected payload layouts:
 
@@ -39,7 +38,7 @@ plugins/popplerpdf/poppler-26.09.0-macos-arm64/etc/fonts/fonts.conf
 
 ---
 
-On macOS, Add Media calls the wrapper scripts in `bin/`. They set
+On macOS, PDF import calls the wrapper scripts in `bin/`. They set
 `FONTCONFIG_FILE` to the bundled `fonts.conf`, because conda-forge's fontconfig
 has its build location compiled in and cannot find its own config once moved.
 poppler-data is not bundled on macOS for the same reason. It only matters for
