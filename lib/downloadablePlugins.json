@@ -7,15 +7,15 @@
       "downloads": {
         "win32-x64": {
           "file": "PopplerPDF.Plugin.26.11.for.REVELation.Windows-x64.zip",
-          "sha256": "d62c1ccb0c66117812848f5e8054a18fc61fd791ba504b47320f7ab32f8232f4"
+          "sha256": "5580f13c3c49b4f641f0e99677af801e722f5b3bbb562a0027b25a875afeec3c"
         },
         "darwin-arm64": {
           "file": "PopplerPDF.Plugin.26.11.for.REVELation.macOS-arm64.zip",
-          "sha256": "3fadacd2418eb915af7ab5d640c77fd0099ee2fcfc986aae162dfde99fe84307"
+          "sha256": "b945cf2d4ff5c9772d3f1213809d0a7b724cbe07a9b9ebaa5eb48bdf73a158ad"
         },
         "darwin-x64": {
           "file": "PopplerPDF.Plugin.26.11.for.REVELation.macOS-x64.zip",
-          "sha256": "3c82c09f4b3fc58487a9e2bb8778a31ffb57fc0a4c65f2e10419ab123f39cb7d"
+          "sha256": "11982fd01816742b21dae4d3af57a9c463c5b1a218f84505c0ccd4ec7c6dcb5b"
         }
       },
       "aliases": {
