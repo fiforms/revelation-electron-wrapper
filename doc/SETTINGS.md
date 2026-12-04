@@ -28,6 +28,7 @@ For a broader tour of the app, see [doc/GUI_REFERENCE.md](GUI_REFERENCE.md).
 ### Preferred Display
 
 - Chooses which monitor the presentation opens on.
+- **macOS with more than one screen:** turn on **System Settings → Desktop & Dock → Mission Control → Displays have separate Spaces**, then log out and back in. With it off, a full-screen presentation on one display blacks out your other screens. The Screens tab shows a reminder under the dropdown on a Mac with several displays.
 
 ### Window Zoom Factor
 

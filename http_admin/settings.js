@@ -908,6 +908,8 @@ async function loadSettings() {
   if (mainWindowMuted) mainWindowMuted.checked = config.mainWindowMuted === true;
 
   applyWaylandStatus(runtimeInfo);
+  // Native macOS fullscreen blanks every other display unless "Displays have separate Spaces" is on.
+  document.getElementById('macSpacesNote')?.classList.toggle('hidden', !(runtimeInfo?.platform === 'darwin' && screens.length > 1));
 
   if (installGnomeHelperBtn) {
     installGnomeHelperBtn.addEventListener('click', () => runGnomeHelperAction(installGnomeHelperBtn, 'Installing…', async () => {
