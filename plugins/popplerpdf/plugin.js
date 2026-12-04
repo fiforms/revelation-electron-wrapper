@@ -1,28 +1,21 @@
 // plugins/popplerpdf/plugin.js
 //
-// Poppler PDF binaries: bundles pdftoppm/pdfinfo for the Add Media plugin's PDF
-// import (Windows x64, macOS arm64/x64; no Linux payload, Linux uses PATH).
+// Poppler PDF binaries: bundles pdftoppm/pdfinfo for core PDF / PowerPoint import
+// (Windows x64, macOS arm64/x64; no Linux payload, Linux uses PATH).
 //
-// On register(): finds the newest poppler-* payload folder in this directory
-// built for the current platform/arch, and if the binaries exist, writes
-// pluginConfigs.addmedia.pdftoppmPath / pdfinfoPath into the app config (both
-// the persisted config and the live addmedia plugin config) and saveConfig()s
-// only when a path actually changed. Silently does nothing when no payload is present.
+// On register(): finds the newest poppler-* payload folder in this directory built
+// for the current platform/arch and, if the binaries exist, registers a path provider
+// in AppContext.pdfToolPathProviders. lib/popplerResolver.js asks the providers when
+// Settings has no Poppler path. Nothing is written to the config. Silently does
+// nothing when no payload is present.
 //
-// Hooks: main-process only, priority 93, no clientHookJS, no IPC, no config
-// keys of its own. Distributed as a per-platform ZIP (see README.md and
-// lib/downloadablePlugins.json), not in the source tree by default.
+// Hooks: main-process only, priority 93, no clientHookJS, no IPC, no config keys of
+// its own; hasPayload(pluginDir) for the first-run installer. Distributed as a
+// per-platform ZIP (see README.md and lib/downloadablePlugins.json), not in the
+// source tree by default.
 
 const fs = require('fs');
 const path = require('path');
-const { app } = require('electron');
-
-let saveConfig;
-try {
-  ({ saveConfig } = require(path.join(app.getAppPath(), 'lib', 'configManager')));
-} catch (_err) {
-  ({ saveConfig } = require('../../lib/configManager'));
-}
 
 const popplerPdfPlugin = {
   priority: 93,
@@ -33,7 +26,7 @@ const popplerPdfPlugin = {
     const pluginDir = __dirname;
     const popplerRoot = this.findPopplerRoot(pluginDir);
     if (!popplerRoot) {
-      AppContext.log('[popplerpdf-plugin] No Poppler payload folder found; skipping Add Media path wiring.');
+      AppContext.log('[popplerpdf-plugin] No Poppler payload folder found.');
       return;
     }
 
@@ -44,30 +37,14 @@ const popplerPdfPlugin = {
       return;
     }
 
-    if (!AppContext.config.pluginConfigs || typeof AppContext.config.pluginConfigs !== 'object') {
-      AppContext.config.pluginConfigs = {};
-    }
-    if (!AppContext.config.pluginConfigs.addmedia || typeof AppContext.config.pluginConfigs.addmedia !== 'object') {
-      AppContext.config.pluginConfigs.addmedia = {};
-    }
-
-    const addmediaCfg = AppContext.config.pluginConfigs.addmedia;
-    const changed = addmediaCfg.pdftoppmPath !== pdftoppmPath || addmediaCfg.pdfinfoPath !== pdfinfoPath;
-    addmediaCfg.pdftoppmPath = pdftoppmPath;
-    addmediaCfg.pdfinfoPath = pdfinfoPath;
-
-    if (AppContext.plugins?.addmedia?.config) {
-      AppContext.plugins.addmedia.config.pdftoppmPath = pdftoppmPath;
-      AppContext.plugins.addmedia.config.pdfinfoPath = pdfinfoPath;
-    }
-
-    if (changed) saveConfig(AppContext.config);
-    AppContext.log(`[popplerpdf-plugin] Configured Add Media Poppler paths from ${popplerRoot}`);
+    const paths = { pdftoppmPath, pdfinfoPath };
+    AppContext.pdfToolPathProviders?.set('popplerpdf', () => paths);
+    AppContext.log(`[popplerpdf-plugin] Providing Poppler from ${popplerRoot}`);
   },
 
   // Windows payloads (poppler-windows layout) keep the tools in Library/bin.
   // macOS payloads from scripts/build-popplerpdf-mac.js keep wrapper scripts in
-  // bin/ that point fontconfig at the bundled fonts.conf; Add Media must call
+  // bin/ that point fontconfig at the bundled fonts.conf; PDF import must call
   // those, not the real binaries in libexec/.
   toolPaths(popplerRoot) {
     if (process.platform === 'win32') {

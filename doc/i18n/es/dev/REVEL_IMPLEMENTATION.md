@@ -259,13 +259,14 @@ iniciar la aplicación (`cleanupOnStartup`). No se elimina al salir.
 ### Cumplimiento de solo lectura
 
 - **Proceso principal.** `assertWritableSlug()` rechaza el slug transitorio en los manejadores IPC de guardado de markdown,
-  variante, guardado de metadatos y medios faltantes. El archivo temporal de vista previa del builder
+  variante, guardado de metadatos y medios faltantes, y en la importación de medios (`lib/mediaImport.js`,
+  `lib/pdfImport.js`). El archivo temporal de vista previa del builder
   (`__builder_temp.md`) aún puede escribirse, ya que la vista previa del builder lo necesita.
 - **Builder.** `http_admin/builder/readonly.js` deshabilita Guardar, muestra un banner con un botón **Import**
   y arma una protección sobre el indicador de cambios: cualquier edición muestra un recordatorio y se deshace (con una
   recarga como alternativa). La ventana del builder para este slug se cierra sin ningún aviso de
   cambios sin guardar.
-- **No se aplica.** Los manejadores de plugins (por ejemplo add-media) aún pueden escribir en el slug si se invocan
+- **No se aplica.** Los manejadores de plugins (por ejemplo virtualbiblesnapshots) aún pueden escribir en el slug si se invocan
   directamente. La interfaz no los expone para la copia abierta. Los plugins no pueden importar la protección desde
   `lib/`, así que una solución completa necesita una comprobación del lado del servidor.
 

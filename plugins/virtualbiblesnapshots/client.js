@@ -1,7 +1,7 @@
 // plugins/virtualbiblesnapshots/client.js (browser side)
 //
 // Registers a getMediaCreators entry ("Virtual Bible Snapshots") that the
-// builder / Add Media UI shows; its action calls IPC plugin-trigger
+// builder's Insert Media lightbox shows; its action calls IPC plugin-trigger
 // 'virtualbiblesnapshots' 'open-search' (see plugin.js). Also registers the
 // plugin's locales/translations.json with window.translationsources.
 

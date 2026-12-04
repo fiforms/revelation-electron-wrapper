@@ -251,14 +251,15 @@ application startup (`cleanupOnStartup`). It is not deleted at quit.
 ### Read-only enforcement
 
 - **Main process.** `assertWritableSlug()` rejects the transient slug in the markdown save,
-  variant, metadata-save and missing-media IPC handlers. The builder's temporary preview file
+  variant, metadata-save and missing-media IPC handlers, and in media import (`lib/mediaImport.js`,
+  `lib/pdfImport.js`). The builder's temporary preview file
   (`__builder_temp.md`) may still be written, since the builder preview needs it.
 - **Builder.** `http_admin/builder/readonly.js` disables Save, shows a banner with an **Import**
   button, and arms a guard on the dirty flag: any edit shows a reminder and is undone (with a
   reload as a fallback). The builder window for this slug closes without any unsaved-changes
   prompt.
-- **Not enforced.** Plugin handlers (for example add-media) can still write to the slug if invoked
-  directly. The UI does not expose them for the opened copy. Plugins cannot import the guard from
+- **Not enforced.** Plugin handlers (for example virtualbiblesnapshots) can still write to the slug if
+  invoked directly. The UI does not expose them for the opened copy. Plugins cannot import the guard from
   `lib/`, so a complete fix needs a server-side check.
 
 ---

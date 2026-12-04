@@ -1,5 +1,5 @@
-// Small main-process fixes in plugins: infopanel login handler, addmedia process-missing-media,
-// test example-echo, compactor job pruning.
+// Small main-process fixes in plugins: infopanel login handler, test example-echo, compactor job pruning.
+// (The missing-media scan that was here moved with Add Media into core: tests/mediaImport.test.js.)
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -39,23 +39,6 @@ test('infopanel: cancels a repeated challenge, resets state, and does not stack 
     electron.app.on = origOn;
     electron.app.removeListener = origRemove;
   }
-});
-
-test('addmedia process-missing-media: <>-wrapped links count as linked; malformed % does not throw; fit tag', async () => {
-  const plugin = require('../plugins/addmedia/plugin');
-  const dir = tmpDir();
-  const pres = path.join(dir, 'demo');
-  fs.mkdirSync(pres, { recursive: true });
-  for (const f of ['my pic.png', 'a.png', 'b.jpg', 'c.mkv', 'd.mov']) fs.writeFileSync(path.join(pres, f), 'x');
-  fs.writeFileSync(path.join(pres, 'presentation.md'), '# t\n\n![](<my pic.png>)\n\n![](100%.png)\n');
-  plugin.register({ plugins: {}, config: { presentationsDir: dir }, log() {}, error() {} });
-  const res = await plugin.api['process-missing-media'](null, { slug: 'demo', mdFile: 'presentation.md', tagType: 'fit' });
-  assert.strictEqual(res.success, true);
-  assert.strictEqual(res.count, 4); // a.png b.jpg c.mkv d.mov; "my pic.png" is already linked
-  const md = fs.readFileSync(path.join(pres, 'presentation.md'), 'utf8');
-  assert.match(md, /!\[fit\]\(a\.png\)/);
-  assert.doesNotMatch(md, /!\[fit\]\(my%20pic\.png\)/);
-  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('test plugin: example-echo works without a registered AppContext', () => {
