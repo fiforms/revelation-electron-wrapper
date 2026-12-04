@@ -2,7 +2,7 @@
 // build-popplerpdf-win.js / build-popplerpdf-mac.js put into plugins/popplerpdf
 // and name the plugin ZIP after its platform and architecture, e.g.
 //   PopplerPDF.Plugin.26.09.for.REVELation.Windows-x64.zip
-//   PopplerPDF.Plugin.26.09.for.REVELation.macOS-arm64.zip
+//   PopplerPDF.Plugin.26.11.for.REVELation.macOS-arm64.zip
 const fs = require('fs');
 const path = require('path');
 

@@ -4,6 +4,6 @@
   "description": "Bundled Poppler binaries for PDF import (Windows x64, macOS Apple Silicon or Intel)",
   "author": "REVELation",
   "webpage": "https://github.com/fiforms/revelation-electron-wrapper",
-  "plugin_version": "26.09.0",
-  "min_revelation_version": "1.0.12"
+  "plugin_version": "26.11.0",
+  "min_revelation_version": "1.0.16"
 }

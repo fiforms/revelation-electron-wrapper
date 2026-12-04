@@ -26,7 +26,7 @@ const os = require('os');
 const https = require('https');
 const { execFileSync, spawnSync } = require('child_process');
 
-const POPPLER_VERSION = process.env.POPPLER_VERSION || '26.09.0';
+const POPPLER_VERSION = process.env.POPPLER_VERSION || '26.11.0';
 // Oldest macOS the packages may require. Electron's own minimum is macOS 12.
 const MACOS_MIN_VERSION = process.env.POPPLER_MACOS_MIN || '12.0';
 const TOOLS = ['pdftoppm', 'pdfinfo', 'pdfimages'];

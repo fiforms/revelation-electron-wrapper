@@ -29,11 +29,11 @@ plugins/popplerpdf/poppler-26.09.0/Library/bin/pdftoppm.exe
 plugins/popplerpdf/poppler-26.09.0/Library/bin/pdfinfo.exe
 
 # macOS (from scripts/build-popplerpdf-mac.js)
-plugins/popplerpdf/poppler-26.09.0-macos-arm64/bin/pdftoppm      # wrapper script
-plugins/popplerpdf/poppler-26.09.0-macos-arm64/bin/pdfinfo       # wrapper script
-plugins/popplerpdf/poppler-26.09.0-macos-arm64/libexec/          # real binaries
-plugins/popplerpdf/poppler-26.09.0-macos-arm64/lib/              # bundled dylibs
-plugins/popplerpdf/poppler-26.09.0-macos-arm64/etc/fonts/fonts.conf
+plugins/popplerpdf/poppler-26.11.0-macos-arm64/bin/pdftoppm      # wrapper script
+plugins/popplerpdf/poppler-26.11.0-macos-arm64/bin/pdfinfo       # wrapper script
+plugins/popplerpdf/poppler-26.11.0-macos-arm64/libexec/          # real binaries
+plugins/popplerpdf/poppler-26.11.0-macos-arm64/lib/              # bundled dylibs
+plugins/popplerpdf/poppler-26.11.0-macos-arm64/etc/fonts/fonts.conf
 ```
 
 ---

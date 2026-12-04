@@ -36,14 +36,14 @@ case "$TARGET" in
 esac
 
 # Pinned dependency versions.
-OPUS_VER=1.5.2
-LIBVPX_TAG=v1.15.0
-AOM_TAG=v3.15.2   # >= 3.13: older libaom rejects NASM 3.x (its -Ox help-text check), which Homebrew and current distros ship
+OPUS_VER=1.6.1
+LIBVPX_TAG=v1.17.0
+AOM_TAG=v3.15.3   # >= 3.13: older libaom rejects NASM 3.x (its -Ox help-text check), which Homebrew and current distros ship
 SVTAV1_TAG=v3.0.0
-LIBRIST_TAG=v0.2.10
-MBEDTLS_VER=3.6.2
+LIBRIST_TAG=v0.2.20
+MBEDTLS_VER=3.6.8
 LAME_VER=3.100
-OGG_VER=1.3.5
+OGG_VER=1.3.6
 VORBIS_VER=1.3.7
 NVCODEC_TAG=n12.2.72.0   # headers only; ffmpeg loads the NVIDIA driver's own library at runtime. Older tag = older drivers still work.
 AMF_TAG=v1.5.3          # headers only; AMD's driver provides the runtime. ffmpeg 9 needs >= 1.5.2
