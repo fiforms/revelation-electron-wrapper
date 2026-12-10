@@ -50,6 +50,13 @@ test('mediashare: filenames with backslashes, quotes and markup stay valid YAML 
   assert.ok(!md.split('---')[2].includes('<x>'));
 });
 
+test('mediashare: audio is a <video> element so core video sync reaches peers', () => {
+  const { buildPresentationMarkdown } = require('../plugins/mediashare/plugin');
+  const body = buildPresentationMarkdown('/media-share/tok', 'audio', 'a.mp3').split('---')[2];
+  assert.ok(body.includes('<video src="/media-share/tok"'));
+  assert.ok(!body.includes('<audio'));
+});
+
 test('mediashare: removeStaleTempDirs removes only _mediashare_<hex> folders', () => {
   const { removeStaleTempDirs } = require('../plugins/mediashare/plugin');
   const dir = tmpDir();

@@ -57,8 +57,12 @@ function buildPresentationMarkdown(tokenUrl, mediaType, filename) {
     // data-imagefit + data-imagefill mirror what the framework emits for ![fit](video)
     slideContent = `<video src="${tokenUrl}" controls playsinline data-imagefit data-imagefill></video>`;
   } else if (mediaType === 'audio') {
+    // Rendered as a <video> element (audio-only files play fine in one) because core's initVideoSync
+    // (revelation/js/tweaks.js) mirrors play/pause/seek to peers for <video> only, not <audio>.
+    // No autoplay: the sync listeners are wired on deck 'ready', so an autoplay that starts first
+    // would never reach the peers. The presenter presses play and peers follow.
     slideContent = `<div style="display:flex;align-items:center;justify-content:center;height:80vh">` +
-      `<audio src="${tokenUrl}" controls autoplay style="width:80%"></audio></div>`;
+      `<video src="${tokenUrl}" controls playsinline style="width:80%;height:auto;max-height:100%"></video></div>`;
   } else {
     // data-imagefit mirrors ![fit](image)
     slideContent = `<img src="${tokenUrl}" alt="${safeAlt}" data-imagefit data-imagefill>`;
