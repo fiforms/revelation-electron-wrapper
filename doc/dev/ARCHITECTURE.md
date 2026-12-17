@@ -184,6 +184,7 @@ plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFa
 | `peerAuth.js` | Re-exports `revelation/server/peer-protocol.js` (RSA keygen, fingerprints, domain-separated signatures, protocol v2) through `revelationModules.js`; the master uses the same file |
 | `revelationModules.js` | Loads a pure module from the submodule's `server/` folder (checkout, or `resources/revelation` when packaged; never the userData mirror) |
 | `peerHttp.js`, `peerPairing.js`, `peerFollowers.js`, `peerCommandClient.js`, `mdnsManager.js` | Follower HTTP client; pairing; master-side follower store; follower Socket.IO client + master fan-out; Bonjour browse/publish |
+| `peerPushTracker.js` | In-memory record of recent pushes in both directions (fed by `peerCommandClient.js`); classifies a window URL as local / master-push / virtual-peer / follower for the `credit_ccli` usage log |
 | `lanAddress.js` | Choosing LAN addresses: follower's ordered candidates for reaching a master (`peerHostCandidates`), master's own `hostLANURL` (`detectLANAddress`: default route unless VPN/virtual, else ranked adapters) |
 | `apiServer.js`, `presentationControlRoutes.js`, `mediaApiRoutes.js` | Control API server; core `/api/presentation/*` and `/api/media/*` routes (`/api/addmedia/*` aliases) |
 | `pluginDirector.js` | Plugin load/register, ZIP install, `plugins.json`, plugin IPC |

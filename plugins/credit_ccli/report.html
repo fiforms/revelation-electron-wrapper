@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-translate>CCLI Usage Report</title>
+  <style>
+    body { margin: 0; padding: 1.2rem 1.5rem; background: #12151c; color: #eef1f8; font: 14px/1.45 system-ui, sans-serif; }
+    h1 { font-size: 1.35rem; margin: 0 0 .3rem; }
+    h2 { font-size: 1.05rem; margin: 1.6rem 0 .5rem; }
+    .muted { color: #9aa3b8; }
+    .filters { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: flex-end; margin: 1rem 0; padding: .9rem; background: #1a1f2a; border: 1px solid #2c3446; border-radius: 10px; }
+    .filters label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: #c6cde0; }
+    .filters label.inline { flex-direction: row; align-items: center; gap: .4rem; }
+    .filters fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: .8rem; align-items: center; font-size: .85rem; }
+    .filters legend { float: left; margin-right: .5rem; color: #c6cde0; }
+    input[type="date"], input[type="number"] { background: #0f1218; color: #f3f6ff; border: 1px solid #394057; border-radius: 6px; padding: .4rem .5rem; }
+    input[type="number"] { width: 5rem; }
+    .actions { display: flex; gap: .5rem; margin-left: auto; }
+    button { background: #2b3448; color: #fff; border: 1px solid #44506a; border-radius: 6px; padding: .45rem .8rem; cursor: pointer; font: inherit; }
+    button.primary { background: #0d6a2a; border-color: #15933c; font-weight: 600; }
+    button:disabled { opacity: .5; cursor: default; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #262d3c; vertical-align: top; }
+    th { color: #9aa3b8; font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.not-counted td { color: #7d869a; }
+    .flag { display: inline-block; padding: 0 .4rem; border-radius: 4px; font-size: .75rem; background: #6b4a00; color: #ffe2a3; }
+    .mode { display: inline-block; padding: .1rem .55rem; border-radius: 999px; font-weight: 600; font-size: .85rem; }
+    .mode.pre-service { background: #6b4a00; }
+    .mode.performance { background: #0d5a26; }
+    #status { min-height: 1.2em; margin-top: .4rem; }
+    .empty { padding: 1rem 0; color: #9aa3b8; }
+  </style>
+</head>
+<body>
+  <h1 data-translate>CCLI Usage Report</h1>
+  <div class="muted">
+    <span data-translate>Current mode:</span> <span id="currentMode" class="mode"></span>
+    · <span id="logState"></span>
+  </div>
+
+  <div class="filters">
+    <label><span data-translate>From</span><input type="date" id="fromDate" /></label>
+    <label><span data-translate>To</span><input type="date" id="toDate" /></label>
+    <label><span data-translate>Minimum seconds on screen</span><input type="number" id="minSeconds" min="0" max="3600" value="0" /></label>
+    <label class="inline"><input type="checkbox" id="includePreService" /> <span data-translate>Include pre-service</span></label>
+    <fieldset id="roles">
+      <legend data-translate>Shown as:</legend>
+    </fieldset>
+    <div class="actions">
+      <button type="button" id="refreshButton" data-translate>Refresh</button>
+      <button type="button" id="exportButton" class="primary" data-translate>Export CSV</button>
+      <button type="button" id="logFileButton" data-translate>Show log file</button>
+    </div>
+  </div>
+  <div id="status" class="muted"></div>
+
+  <h2 data-translate>Songs</h2>
+  <div id="summary" class="muted"></div>
+  <table>
+    <thead>
+      <tr>
+        <th data-translate>CCLI Song #</th>
+        <th data-translate>Title</th>
+        <th data-translate>Words / Music</th>
+        <th data-translate>Copyright</th>
+        <th class="num" data-translate>Times used</th>
+        <th data-translate>Last used</th>
+      </tr>
+    </thead>
+    <tbody id="songRows"></tbody>
+  </table>
+
+  <h2 data-translate>Each use</h2>
+  <div class="muted" data-translate>Untick a use to leave it out of the report (for example a rehearsal you forgot to mark as pre-service).</div>
+  <table>
+    <thead>
+      <tr>
+        <th data-translate>Count</th>
+        <th data-translate>When</th>
+        <th data-translate>Song</th>
+        <th class="num" data-translate>Seconds</th>
+        <th class="num" data-translate>Slides</th>
+        <th data-translate>Shown as</th>
+        <th data-translate>Pushed by</th>
+        <th data-translate>Mode</th>
+        <th data-translate>Presentation</th>
+        <th data-translate>Status</th>
+      </tr>
+    </thead>
+    <tbody id="useRows"></tbody>
+  </table>
+
+  <script src="/js/translate.js"></script>
+  <script src="./report.js"></script>
+</body>
+</html>

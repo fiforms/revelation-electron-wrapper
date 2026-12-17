@@ -26,6 +26,7 @@ npm run tests -- --test-name-pattern="zip"     # tests whose name matches
 | `versionUtil.test.js` | `lib/versionUtil.js` note-separator version rule and `normalizeNoteSeparators`, cross-checked against `revelation/js/compiler/compiler-utils.js` |
 | `escapeHtml.test.js` | `lib/escapeHtml.js` (all five characters encoded, null/undefined to `""`), cross-checked against `revelation/js/escape.js` |
 | `browserCache.test.js` | `lib/browserCache.js`: Settings cache-size choices map to Chromium's `--disk-cache-size` (0/invalid leaves it automatic) |
+| `creditCcliUsage.test.js` | `credit_ccli` CCLI usage log: `data-ccli-*` markers on the credits cite, song ranges and dwell in `usage-tracker.js`, snapshot validation, one use per song across windows, report filters (pre-service, minimum seconds, role, dates, unticked uses), CSV escaping, and `lib/peerPushTracker.js` role classification |
 | `peerAuth.test.js` | Peer signatures and domain separation |
 | `peerProtocol.test.js` | Contract: `lib/peerAuth.js` is the submodule's `peer-protocol.js` (not a copy), and runs pair -> signed request -> socket grant against the real `revelation/server/peer-server.js` |
 | `revelationModules.test.js` | How lib/ finds code shared from the submodule: checkout and packaged layouts, never the userData mirror |

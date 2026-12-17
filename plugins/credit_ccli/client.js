@@ -7,6 +7,10 @@
 //   license number as `?ccli=`), getMacroMenuItems (builder "Credits: ..." macro entries),
 //   getBlockTools + onRichMacroEdit (Rich Builder: "CCLI Credits…" in the Animation menu and
 //   the dialog for editing a `:credits:` card; both live in builder.js).
+// CCLI usage log: on the 'presentations' page it installs usage-tracker.js (skipped in the builder
+//   preview pane); on the presentation list (Electron) it shows the Pre-service / Performance mode
+//   badge with the "CCLI usage report…" entry (plugin.js api: get/set-usage-mode, open-usage-report).
+//   getPresentationUrlParams also forwards the mode as `?ccliMode=` so followers record it.
 import { preprocessMarkdown } from './markdown-preprocessor.js';
 
 const SONGSELECT_TERMS_LINE = /^For use solely with the SongSelect(?:®)? Terms of Use\.?\s+All rights reserved\.\s+www\.ccli\.com\s*$/i;
@@ -156,6 +160,130 @@ function openBrowserCcliModal({ afterSave = null, reloadOnSave = false } = {}) {
   document.body.appendChild(overlay);
   input.focus();
   input.select();
+}
+
+// --- CCLI usage mode badge (presentation list, Electron only) ---------------------------
+// Pre-service / Performance. Every usage-log entry records the mode, and the usage report
+// leaves out pre-service entries by default. Stored in the plugin config (per profile) by
+// plugin.js 'set-usage-mode'.
+const USAGE_MODES = ['pre-service', 'performance'];
+let currentUsageMode = '';
+
+function usageModeLabel(mode) {
+  return mode === 'pre-service' ? tr('Pre-service') : tr('Performance');
+}
+
+function renderUsageModeBadge(badge) {
+  const mode = currentUsageMode || 'performance';
+  const preService = mode === 'pre-service';
+  badge.querySelector('.ccli-mode-value').textContent = usageModeLabel(mode);
+  badge.style.background = preService ? '#6b4a00' : '#0d5a26';
+  badge.style.borderColor = preService ? '#d79b00' : '#1f9c48';
+  badge.title = preService
+    ? tr('Songs shown now are logged as pre-service and left out of CCLI reports by default. Click to change.')
+    : tr('Songs shown now are logged for CCLI reporting. Click to change.');
+}
+
+function closeUsageModeMenu() {
+  document.getElementById('credit-ccli-mode-menu')?.remove();
+}
+
+function openUsageModeMenu(badge) {
+  if (document.getElementById('credit-ccli-mode-menu')) {
+    closeUsageModeMenu();
+    return;
+  }
+  const rect = badge.getBoundingClientRect();
+  const menu = document.createElement('div');
+  menu.id = 'credit-ccli-mode-menu';
+  menu.style.cssText = `position:fixed;top:${Math.round(rect.bottom + 6)}px;right:${Math.round(window.innerWidth - rect.right)}px;`
+    + 'z-index:1001;background:#111;border:1px solid #555;border-radius:8px;padding:.5rem;min-width:220px;'
+    + 'box-shadow:0 4px 12px rgba(0,0,0,0.4);font:14px/1.3 sans-serif;color:#fff;';
+
+  const addButton = (label, onClick, { active = null } = {}) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = active === null ? label : (active ? '● ' : '○ ') + label;
+    button.style.cssText = 'display:block;width:100%;text-align:left;background:none;color:#fff;border:none;'
+      + 'padding:.4rem .5rem;cursor:pointer;border-radius:4px;font:inherit;';
+    button.addEventListener('mouseenter', () => { button.style.background = '#2a2a2a'; });
+    button.addEventListener('mouseleave', () => { button.style.background = 'none'; });
+    button.addEventListener('click', onClick);
+    menu.appendChild(button);
+    return button;
+  };
+
+  for (const mode of USAGE_MODES) {
+    addButton(usageModeLabel(mode), async () => {
+      closeUsageModeMenu();
+      try {
+        const result = await window.electronAPI.pluginTrigger('credit_ccli', 'set-usage-mode', { mode });
+        currentUsageMode = result?.mode || mode;
+        renderUsageModeBadge(badge);
+      } catch (err) {
+        window.alert(`${tr('Could not change the CCLI mode:')} ${err.message}`);
+      }
+    }, { active: (currentUsageMode || 'performance') === mode });
+  }
+  const separator = document.createElement('hr');
+  separator.style.cssText = 'border:0;border-top:1px solid #444;margin:.4rem 0;';
+  menu.appendChild(separator);
+  addButton(tr('CCLI usage report…'), () => {
+    closeUsageModeMenu();
+    window.electronAPI.pluginTrigger('credit_ccli', 'open-usage-report', {}).catch((err) => {
+      window.alert(`${tr('Could not open the CCLI usage report:')} ${err.message}`);
+    });
+  });
+
+  document.body.appendChild(menu);
+  setTimeout(() => {
+    document.addEventListener('click', function onOutside(event) {
+      if (menu.contains(event.target) || badge.contains(event.target)) return;
+      closeUsageModeMenu();
+      document.removeEventListener('click', onOutside);
+    });
+  }, 0);
+}
+
+async function ensureUsageModeBadge() {
+  if (!window.electronAPI?.pluginTrigger) return;
+  if (document.getElementById('credit-ccli-mode-badge')) return;
+  let state = null;
+  try {
+    state = await window.electronAPI.pluginTrigger('credit_ccli', 'get-usage-mode', {});
+  } catch (err) {
+    console.warn('[credit_ccli] Failed to read CCLI usage mode:', err);
+    return;
+  }
+  if (!state || state.logEnabled === false) return;
+  currentUsageMode = state.mode || 'performance';
+
+  const badge = document.createElement('button');
+  badge.type = 'button';
+  badge.id = 'credit-ccli-mode-badge';
+  badge.style.cssText = 'position:fixed;top:1rem;right:7.5rem;z-index:1000;color:#fff;border:1px solid;'
+    + 'border-radius:999px;padding:.35rem .8rem;cursor:pointer;font:600 13px/1.2 sans-serif;';
+  badge.innerHTML = `<span class="ccli-mode-label"></span>: <span class="ccli-mode-value"></span>`;
+  badge.querySelector('.ccli-mode-label').textContent = tr('CCLI');
+  badge.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openUsageModeMenu(badge);
+  });
+  renderUsageModeBadge(badge);
+  document.body.appendChild(badge);
+  // The mode can also change in Settings or another window.
+  window.addEventListener('focus', async () => {
+    try {
+      const latest = await window.electronAPI.pluginTrigger('credit_ccli', 'get-usage-mode', {});
+      if (latest?.mode) {
+        currentUsageMode = latest.mode;
+        renderUsageModeBadge(badge);
+      }
+      badge.style.display = latest?.logEnabled === false ? 'none' : '';
+    } catch {
+      // keep the last known mode
+    }
+  });
 }
 
 function normalizeLines(text = '') {
@@ -344,14 +472,27 @@ window.RevelationPlugins.credit_ccli = {
         });
       }
     }
-    if (String(context?.page || '').trim().toLowerCase() === 'presentationlist') {
+    const page = String(context?.page || '').trim().toLowerCase();
+    if (page === 'presentationlist') {
       ensureBrowserCcliLink((options) => openBrowserCcliModal(options));
+      ensureUsageModeBadge();
+    }
+    if (page === 'presentations') {
+      import('./usage-tracker.js')
+        .then((mod) => mod.installUsageTracker(window))
+        .catch((err) => console.warn('[credit_ccli] usage tracker unavailable:', err));
     }
   },
 
   // Host hook: extra presentation URL params (see revelation/js/plugin-url-params.js).
+  // ccliMode tells a follower which mode the pushing machine was in (recorded as sourceMode).
   getPresentationUrlParams({ appConfig } = {}) {
-    return { ccli: String(appConfig?.pluginConfigs?.credit_ccli?.licenseNumber || '').trim() };
+    const cfg = appConfig?.pluginConfigs?.credit_ccli || {};
+    const mode = currentUsageMode || cfg.usageMode || 'performance';
+    return {
+      ccli: String(cfg.licenseNumber || '').trim(),
+      ccliMode: USAGE_MODES.includes(mode) ? mode : 'performance'
+    };
   },
 
   // Host hook: builder macro menu entries (http_admin/builder/media.js).

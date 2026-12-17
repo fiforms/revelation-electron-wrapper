@@ -100,9 +100,25 @@ function formatCreditsBlock(rawCredits = {}) {
   }
 
   return {
-    cite: `<cite class="attrib">\n${lines.join('<br />\n')}\n</cite>`,
+    cite: `<cite class="attrib"${usageDataAttributes(license, { ccliSong, title, words, music, copyrightHolder, year })}>\n${lines.join('<br />\n')}\n</cite>`,
     stickyAttrib
   };
+}
+
+// data-ccli-* attributes read by usage-tracker.js to log which CCLI songs were shown.
+// Only for `license: ccli`; a block without `cclisong` still gets data-ccli-license so the
+// report can flag songs that are missing their CCLI number.
+function usageDataAttributes(license, fields) {
+  if (license !== 'ccli') return '';
+  const attrs = [['license', 'ccli']];
+  if (/^\d{1,10}$/.test(fields.ccliSong)) attrs.push(['song', fields.ccliSong]);
+  if (fields.title) attrs.push(['title', fields.title]);
+  if (fields.words) attrs.push(['words', fields.words]);
+  if (fields.music) attrs.push(['music', fields.music]);
+  if (fields.copyrightHolder) attrs.push(['copyright', fields.copyrightHolder]);
+  if (fields.year) attrs.push(['year', fields.year]);
+  // ':' is encoded so the final `:ccli:` token pass below can never match inside an attribute.
+  return attrs.map(([name, value]) => ` data-ccli-${name}="${escapeHTML(value).replace(/:/g, '&#58;')}"`).join('');
 }
 
 export function parseYamlBlock(lines, startIndex, markerName, parseYAML) {
