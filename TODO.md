@@ -87,31 +87,21 @@ and serve only browser-facing files — either an extension allowlist or a
 per-plugin `web/` subdirectory declared in `plugin-manifest.json`.
 Estimated ~1 hour.
 
-### F5 — `allowedHosts: true` disables Vite's DNS-rebinding protection
+### F5 — DNS rebinding against the API server
 
-**Medium** · `revelation/vite.config.js`
+**Low** · `lib/apiServer.js`
 
-Vite's host check exists to stop DNS rebinding. With it disabled, any website
-the presenter visits can point a hostname it controls at `127.0.0.1` and make
-the browser issue same-origin requests to the dev server. Those arrive from
-`127.0.0.1`, so every loopback gate passes: `index.json` becomes enumerable,
-`/admin` readable, and `/peer/status` readable. (`POST /peer/command`, which
-this used to expose, no longer exists: commands go to the Vite process over
-`parentPort`.)
+The Vite side is fixed: its loopback-only routes (`index.json`, `/admin`,
+`/peer/status`) require a `Host` of `localhost`, `127.0.0.1` or `[::1]` as well
+as a loopback socket (`isLoopbackRequest` in `revelation/server/network.js`),
+so `allowedHosts: true` no longer opens them to rebinding.
 
-The API server is `http.createServer` with no `Host` validation either, so it
-is rebindable too — though it additionally requires the access key.
+The API server is `http.createServer` with no `Host` validation, so a website
+the presenter visits can still rebind a hostname to `127.0.0.1` and reach it.
+It additionally requires the access key, which is why this is low.
 
-**Fix:** replace `allowedHosts: true` with an explicit list built from what the
-app actually needs — `localhost`, `127.0.0.1`, the current LAN IP, and the
-mDNS `.local` name. `serverManager` already tracks the LAN address and
-restarts on change, so pass it through the child env alongside the other
-`*_OVERRIDE` variables. Add a `Host` check to `apiServer` as well.
-Estimated ~2 hours.
-
-> Public relay mode already removes the server-side half of this concern for
-> the one deployment that is meant to be exposed. F5 is the browser-side half,
-> which relay mode does not address.
+**Fix:** reuse `isLoopbackHost` from `revelation/server/network.js` in
+`apiServer` and refuse any other `Host`.
 
 ### F9 — Reveal Remote `/socket.io` accepts unauthenticated presenters
 

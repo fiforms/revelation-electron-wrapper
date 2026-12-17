@@ -48,8 +48,11 @@ token guards the preview bridge only; it does not stop `window.parent` access. T
 `'*'` (`builder/preview.js`), as do the peer-share URL messages in `revelation/js/presentations.js` and `contextmenu.js`.
 
 Fix direction: drop `allow-same-origin`, so the frame gets an opaque origin and cannot touch the parent. The server
-already has a gate for this (`createSandboxOriginGate`: `Origin: null` accepted from loopback only), so the preview was
-apparently designed that way once. Needs a check of what the deck needs from its real origin (storage, `index.json` and
+no longer serves opaque origins: `createSandboxOriginGate` refuses `Origin: null` from loopback too and Vite's CORS is
+off, because any website can open a sandboxed iframe that looks exactly like this (loopback, `Origin: null`) and read
+loopback-only routes. An opaque-origin preview therefore needs the server to recognise it some other way, for example a
+header Electron adds to the builder's requests (`session.webRequest.onBeforeSendHeaders`, which no web page can set),
+or the different-origin alternative below. Needs a check of what the deck needs from its real origin (storage, `index.json` and
 media fetches, `widgets` `findBridge`, peer linking), and the bridge should post to the frame's window with a real target
 and verify `event.source`. The alternative is to serve the preview from a different origin than the admin page
 (`127.0.0.1` vs `localhost`), since the preload is only exposed to the top frame.
@@ -65,8 +68,8 @@ origin today and must change first, in this order:
    opaque; replace them with `mute` and `layout` commands on the existing bridge.
 3. `window.localStorage` throws in an opaque origin. `revelation/js/contextmenu.js` and `presentations.js`
    (`remoteMultiplexId` fallback) access it without try/catch; wrap them. Check reveal.js plugins too.
-4. Then drop the flag. Needs a manual test in Electron: module scripts, fonts and socket.io from `Origin: null`
-   (CORS and the loopback gate are already set up for it).
+4. Teach the server to recognise the preview's requests (see above) and allow `Origin: null` with CORS only for them.
+5. Then drop the flag. Needs a manual test in Electron: module scripts, fonts and socket.io from `Origin: null`.
 The different-origin alternative (`127.0.0.1` vs `localhost`) needs steps 1 and 2 as well, plus CORS for the admin origin
 on every module and font request.
 
