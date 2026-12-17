@@ -877,6 +877,21 @@
     "Path to pdfinfo (Poppler, for PDF Import)": "Ruta a pdfinfo (Poppler, para importar PDF)",
     "Leave blank to find Poppler automatically.": "Déjalo en blanco para encontrar Poppler automáticamente.",
     "Found Poppler at: {path}": "Poppler encontrado en: {path}",
-    "Poppler was not found. Install it to import PDF and PowerPoint files, or enter the paths to pdftoppm and pdfinfo.": "No se encontró Poppler. Instálalo para importar archivos PDF y PowerPoint, o escribe las rutas a pdftoppm y pdfinfo."
+    "Poppler was not found. Install it to import PDF and PowerPoint files, or enter the paths to pdftoppm and pdfinfo.": "No se encontró Poppler. Instálalo para importar archivos PDF y PowerPoint, o escribe las rutas a pdftoppm y pdfinfo.",
+    "Update Now": "Actualizar ahora",
+    "Later": "Más tarde",
+    "Update Failed": "Error de actualización",
+    "The update could not be downloaded or installed automatically.": "No se pudo descargar o instalar la actualización automáticamente.",
+    "Open Download Page": "Abrir página de descarga",
+    "Restart Now": "Reiniciar ahora",
+    "Install When I Quit": "Instalar al salir",
+    "Restart now to finish updating, or the update will be installed the next time you quit.": "Reinicie ahora para terminar la actualización, o se instalará la próxima vez que salga.",
+    "The update will be installed the next time you quit. Close presentation windows and any running conversion first.": "La actualización se instalará la próxima vez que salga. Cierre primero las ventanas de presentación y cualquier conversión en curso.",
+    "Update Ready": "Actualización lista",
+    "Version": "Versión",
+    "is ready to install.": "está lista para instalarse.",
+    "An update is already downloading.": "Ya se está descargando una actualización.",
+    "The release does not include update files for this system yet.": "La versión publicada aún no incluye archivos de actualización para este sistema.",
+    "Downloading update...": "Descargando actualización..."
   }
 }

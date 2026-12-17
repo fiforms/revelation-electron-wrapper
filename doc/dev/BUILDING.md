@@ -214,6 +214,25 @@ npm run dist-linux
 
 ---
 
+## Publishing a Release (auto-update files)
+
+The app checks GitHub's latest release weekly (`lib/updateChecker.js`). On packaged Windows (NSIS) and Linux (`.deb`/`.rpm`) builds the dialog offers **Update Now**, which downloads and installs the new version through `electron-updater` (`lib/updateInstaller.js`). macOS builds are ad-hoc signed, which the macOS updater can't use, so they keep the **Download** button that opens the release page.
+
+`build.publish` in `package.json` makes electron-builder write `resources/app-update.yml` into each build and update metadata into `dist/`. **Upload these to the GitHub release next to the installers**, or Update Now reports that the release has no update files:
+
+- Windows: `latest.yml` and `<installer>.exe.blockmap`
+- Linux: `latest-linux.yml` (and `latest-linux-arm64.yml` for arm64 builds)
+- macOS: nothing extra while macOS uses the Download fallback
+
+Also:
+
+- Tag releases `vX.Y.Z`, matching `version` in `package.json`, and **publish** the release. Drafts and prereleases aren't served as "latest".
+- `npm run dist-<platform>` never uploads anything (`scripts/package.js` adds `--publish never`), so uploading each platform's files by hand works. To upload automatically, run e.g. `npm run dist-win -- --publish always` with a `GH_TOKEN`; it uploads to a draft release for that version.
+- Installs from before 1.0.18 have no installer support and must update by hand once.
+- Turning on macOS later needs a Developer ID certificate and notarization, a `zip` target next to `dmg`, and a single `latest-mac.yml` covering both architectures (the two CI jobs in `build-macos.yml` would otherwise each write their own). Then remove the `darwin` exception in `getAutoUpdateSupport()`.
+
+---
+
 ## File Association for `.revel` Files
 
 The installers register the `.revel` extension (MIME type `application/vnd.revelation.presentation+zip`). The configuration is in the `build` section of `package.json`:

@@ -157,7 +157,7 @@ plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFa
 | `configManager.js` | Load/save/migrate config; profiles; generates the access key, mDNS ids and **two** RSA keypairs (WordPress vs peer pairing — deliberately separate) |
 | `serverManager.js` | Vite lifecycle, port selection, LAN IP watcher, media tokens, `requestVite`, `writeRevealRemoteJSFile` |
 | `serverUrl.js` | `buildServerURL(host, port, https)` (used ~25×) |
-| `certManager.js`, `ffmpegResolver.js`, `libreofficeResolver.js`, `popplerResolver.js`, `linuxFileIcon.js`, `updateChecker.js` | Self-signed cert; binary discovery (Poppler: Settings path → `AppContext.pdfToolPathProviders` → PATH); `.revel` icon/MIME on Linux; GitHub release check |
+| `certManager.js`, `ffmpegResolver.js`, `libreofficeResolver.js`, `popplerResolver.js`, `linuxFileIcon.js`, `updateChecker.js`, `updateInstaller.js` | Self-signed cert; binary discovery (Poppler: Settings path → `AppContext.pdfToolPathProviders` → PATH); `.revel` icon/MIME on Linux; GitHub release check; Update Now via `electron-updater` (Windows/Linux packaged builds; macOS falls back to the release page; release steps in BUILDING.md) |
 | `dialogWindow.js` | `openDialogWindow`: dialog windows (core and plugin) as non-modal children of the requesting window, so closing one returns to the builder instead of raising the main window |
 | `gnomeWindowHelper.js`, `kwinWindowHelper.js`, `windowTitleToken.js` | Wayland placement (§9) |
 | `docsPresentationBuilder.js`, `themeThumbnailer.js`, `testPresentationInstaller.js` | Generates the in-app "readme" docs presentation; dev tools for theme thumbnails and a markdown fixture |

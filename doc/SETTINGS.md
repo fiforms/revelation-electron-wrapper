@@ -116,7 +116,7 @@ Controls when configured extra screens open:
 
 ### Check for updates automatically
 
-- Lets the app check for new versions on its own. Turn it off if your environment blocks update checks or you prefer manual updates.
+- Lets the app check for new versions on its own (weekly). On Windows and Linux, **Update Now** downloads the new version and installs it when you restart or quit. On macOS, **Download** opens the release page. Turn this off if your environment blocks update checks or you prefer manual updates.
 
 ---
 
