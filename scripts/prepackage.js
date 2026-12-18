@@ -4,7 +4,8 @@
 // revelation/presentations_* folders and every plugins/bibletext/bibles module except the bundled KJV (plus the
 // KJV's regenerated caches), run
 // `npm prune --production` in revelation/ (original node_modules is stashed as a
-// copy), stash build-only packages, zip + stash plugins/popplerpdf. Nothing is deleted
+// copy), stash build-only packages (incl. mathjax, which copy-plugins.js already
+// copied into plugins/mathjax), zip + stash plugins/popplerpdf. Nothing is deleted
 // permanently except dangling node_modules/.bin links.
 const fs = require('fs');
 const path = require('path');
@@ -216,6 +217,9 @@ async function run() {
     'chart.js',
     'es-abstract',
     'highlight.js',
+    // Copied (trimmed) into plugins/mathjax/mathjax by scripts/copy-plugins.js; nothing loads them at run time.
+    'mathjax',
+    '@mathjax',
     // Build-only (npm run build ran before packaging). `npm prune --production` already drops these
     // devDependencies; listed again in case a production dependency ever pulls one in.
     '@esbuild',

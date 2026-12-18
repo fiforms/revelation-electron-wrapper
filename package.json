@@ -36,6 +36,15 @@
       "!tests/**",
       "!test-results/**",
       "!gnome-extension/**",
+      "!.package-stash/**",
+      "!.gitmodules",
+      "!AGENTS.md",
+      "!CLAUDE.md",
+      "!TODO.md",
+      "!ROADMAP.md",
+      "!doc/dev/ARCHITECTURE.md",
+      "!doc/dev/KNOWN_ISSUES.md",
+      "!doc/dev/REFACTOR_CANDIDATES.md",
       "!node_modules/**/coverage/**",
       "!node_modules/**/.nyc_output/**",
       "!node_modules/**/test/**",
@@ -61,7 +70,9 @@
         "filter": [
           "**/*",
           "!tests/**",
-          "!package-lock.json"
+          "!css/**",
+          "!package-lock.json",
+          "!**/*.map"
         ]
       },
       {
@@ -85,7 +96,8 @@
         "to": "revelation/node_modules",
         "filter": [
           "**/*",
-          "!**/.bin/**"
+          "!**/.bin/**",
+          "!**/*.map"
         ]
       },
       {
