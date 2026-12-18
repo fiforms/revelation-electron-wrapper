@@ -3,6 +3,7 @@
   "version": "1.0.17",
   "license": "MIT",
   "main": "main.js",
+  "desktopName": "revelation-electron.desktop",
   "description": "A modular presentation builder for Reveal.js with integrated media management.",
   "author": {
     "name": "Daniel McFeeters",
@@ -130,7 +131,8 @@
       "maintainer": "Daniel McFeeters <subscriptions@pastordaniel.net>",
       "description": "A modular presentation builder for Reveal.js with media management.",
       "artifactName": "${name}-${version}.${ext}",
-      "executableName": "revelation-electron"
+      "executableName": "revelation-electron",
+      "syncDesktopName": true
     },
     "deb": {
       "recommends": [
