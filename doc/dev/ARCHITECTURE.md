@@ -3,7 +3,7 @@
 How the **revelation-electron-wrapper** app is put together, and where to look when you need to
 change something. Written from a full read of the codebase on 2026-10-05.
 
-The framework internals (markdown compiler, Reveal.js runtime, Vite middleware, security tiers) are
+The framework internals (markdown compiler, Reveal.js runtime, server middleware, security tiers) are
 documented in the submodule: [revelation/doc/ARCHITECTURE.md](../../revelation/doc/ARCHITECTURE.md) and
 [revelation/doc/SECURITY.md](../../revelation/doc/SECURITY.md). This file covers the Electron side and how
 the two halves meet.
@@ -21,14 +21,14 @@ the two halves meet.
 │  AppContext (one shared object)                                                                   │
 │  config · plugins · windows · translations · mDNS peers · callbacks (menu actions)                │
 │                                                                                                   │
-│  lib/serverManager ──spawns──▶  Vite utilityProcess  (revelation/vite.config.js + vite.plugins.js)│
+│  lib/serverManager ──spawns──▶  server utilityProcess  (revelation/server/main.js + server/app.js)│
 │  lib/apiServer     ──listens──▶ 127.0.0.1:8900  (control API; second HTTP server)                 │
 │  lib/mdnsManager, peerCommandClient  ◀── LAN peers (Bonjour + Socket.IO)                          │
 │  lib/*Window.js    ──creates──▶ BrowserWindows ────┐                                              │
 └────────────────────────────────────────────────────┼──────────────────────────────────────────────┘
                                                      │ preload*.js (contextBridge, `electronAPI`)
                                                      ▼
-┌─────────────── Renderer windows: web pages served by the Vite server on :8000 ────────────────────┐
+┌─────────────── Renderer windows: web pages served by the local server on :8000 ───────────────────┐
 │  /admin/*          http_admin/   (builder, settings, create, export, import, about …)            │
 │  /presentations.html, /media-library.html   revelation/  (library + media library, sidebar.js     │
 │                    injected when `window.electronAPI` exists)                                     │
@@ -39,7 +39,7 @@ the two halves meet.
 Three ideas explain most of the design:
 
 1. **The UI is web pages, not Electron-bundled HTML.** Nearly every window loads a URL from the local
-   Vite server. Only the splash, first-run language window and profile dialog use `loadFile`. A new
+   server. Only the splash, first-run language window and profile dialog use `loadFile`. A new
    admin screen is therefore an HTML/JS file in `http_admin/` plus a window opener in `lib/`.
 2. **Renderer ↔ main goes through `electronAPI` only.** `preload.js` exposes ~130 methods; each is an
    `ipcRenderer.invoke/send` to a handler registered in `lib/`. No Node APIs reach pages.
@@ -57,7 +57,7 @@ Three ideas explain most of the design:
 | `lib/` (72 files) | Main-process modules — see §4 |
 | `http_admin/` | Admin pages served at `/admin/` — see §6 |
 | `plugins/` | 34 bundled plugins + generated `plugins.json` — see [PLUGINS.md](PLUGINS.md) and §8 |
-| `revelation/` | **Git submodule** — the framework (Vite server, compiler, Reveal.js runtime, themes, peer server) |
+| `revelation/` | **Git submodule** — the framework (local server, compiler, Reveal.js runtime, themes, peer server) |
 | `WordPress/` | PHP plugin source (`revelation-presentations/`) + gitignored build output |
 | `scripts/` | Install, build, packaging and asset-fetch scripts — see [BUILDING.md](BUILDING.md) |
 | `gnome-extension/`, `kwin-script/` | Wayland window-placement helpers (§9) |
@@ -75,20 +75,21 @@ Root docs: `README.md` (users), `QUICKSTART.md`, `CHANGELOG.md`, `ROADMAP.md` (p
 
 | What | Where | Port | Notes |
 |------|-------|------|-------|
-| **Vite server** | `utilityProcess` started by `lib/serverManager.js`; code in `revelation/vite.config.js` + `vite.plugins.js` | `viteServerPort` (default **8000**) | Serves admin pages, presentations, plugin files, thumbnails, `index.json`, `/peer/*`; hosts the Socket.IO servers below. Bound to `localhost` or the LAN per `mode` (`localhost` \| `network`). |
+| **Local server** | `utilityProcess` started by `lib/serverManager.js`; `revelation/server/main.js` (plain Node http/https + express) hosting the stack in `revelation/server/app.js` | `viteServerPort` (default **8000**; historical key name) | Serves admin pages, presentations, plugin files, thumbnails, `index.json`, `/peer/*`; hosts the Socket.IO servers below. Bound to `localhost` or the LAN per `mode` (`localhost` \| `network`). |
 | **Control API** | `lib/apiServer.js` (in the main process) | `apiServerPort` (default **8900**) | `127.0.0.1` only; **on by default** (`apiServerEnabled`). Routes from `presentationControlRoutes.js` and each plugin's `api-server.js`. Responses are YAML unless `?format=json`. See [API_REFERENCE.md](../API_REFERENCE.md). |
-| **Reveal Remote** broker | Socket.IO server, path `/socket.io`, in the Vite process | (shares Vite) | Not a separate process. Enabled only in network mode. |
-| **Peer commands** | Socket.IO server, path `/peer-commands` (`revelation/server/peer-server.js`) | (shares Vite) | RSA-authenticated master → follower channel. |
-| **Presenter plugins** | Socket.IO server, path `/presenter-plugins-socket` | (shares Vite) | Rooms for collaboration plugins. |
+| **Reveal Remote** broker | Socket.IO server, path `/socket.io`, in the server process | (same port) | Not a separate process. Enabled only in network mode. |
+| **Peer commands** | Socket.IO server, path `/peer-commands` (`revelation/server/peer-server.js`) | (same port) | RSA-authenticated master → follower channel. |
+| **Presenter plugins** | Socket.IO server, path `/presenter-plugins-socket` | (same port) | Rooms for collaboration plugins. |
+| **Server events** | Socket.IO server, path `/server-events-socket` (`revelation/server/server-events.js`) | (same port) | Receive-only, same-origin: the file watcher's reload notices to pages (`revelation/js/server-events.js`). |
 
-> The "three namespaces" in older docs are really three separate Socket.IO servers on three `path`s
+> The "three namespaces" in older docs are really separate Socket.IO servers on their own `path`s
 > (all use the default `/` namespace). The public relay (`REVELATION_PUBLIC_SERVER=1`) mounts only the
 > first and third — see [PUBLIC_RELAY.md](PUBLIC_RELAY.md).
 
 `serverManager` also writes `revelation/reveal-remote.js` at startup (it configures
 `window.revealRemoteServer`, `presenterPluginsPublicServer`, `presenterLiveRoomId`) and passes the
-presentations dir, access key, plugin dir, admin dir and ffmpeg path to the Vite process via
-`*_OVERRIDE` environment variables. Main → Vite messaging uses `serverManager.requestVite()` over
+presentations dir, access key, plugin dir, admin dir and ffmpeg path to the server process via
+`*_OVERRIDE` environment variables. Main → server messaging uses `serverManager.requestVite()` over
 `parentPort`; there is no HTTP between them.
 
 ---
@@ -110,10 +111,10 @@ presentations dir, access key, plugin dir, admin dir and ffmpeg path to the Vite
    `mdnsManager.refresh` → `peerCommandClient.start` → `apiServer.start` →
    `openedPresentation.cleanupOnStartup` → create the main window → hand off from splash → apply menu,
    zoom, URL-publish, always-open screens → update check.
-3. **Shutdown:** `before-quit` stops mDNS, peer client, API server, IP watcher, Vite.
+3. **Shutdown:** `before-quit` stops mDNS, peer client, API server, IP watcher, local server.
    The main window's `close` is vetoed while other windows are open.
 
-`AppContext.reloadServers()` (IPC `reload-servers`, also called by Settings resets) restarts Vite,
+`AppContext.reloadServers()` (IPC `reload-servers`, also called by Settings resets) restarts the local server,
 rebuilds the menu and plugin index, refreshes mDNS and recreates the main window.
 
 > Known issue: the single-instance lock is taken *after* config load and log truncation
@@ -155,7 +156,7 @@ plus methods `log`, `error`, `translate`, `saveConfig`, `callback`, `applyZoomFa
 |------|------|
 | `appContext.js`, `startupGuards.js`, `appResources.js` | `AppContext` factory + zoom helpers; debug silencing, crash guard, HTTPS cert trust; writable `<userData>/resources` mirror |
 | `configManager.js` | Load/save/migrate config; profiles; generates the access key, mDNS ids and **two** RSA keypairs (WordPress vs peer pairing — deliberately separate) |
-| `serverManager.js` | Vite lifecycle, port selection, LAN IP watcher, media tokens, `requestVite`, `writeRevealRemoteJSFile` |
+| `serverManager.js` | Local server lifecycle, port selection, LAN IP watcher, media tokens, `requestVite`, `writeRevealRemoteJSFile` |
 | `serverUrl.js` | `buildServerURL(host, port, https)` (used ~25×) |
 | `certManager.js`, `ffmpegResolver.js`, `libreofficeResolver.js`, `popplerResolver.js`, `linuxFileIcon.js`, `updateChecker.js`, `updateInstaller.js` | Self-signed cert; binary discovery (Poppler: Settings path → `AppContext.pdfToolPathProviders` → PATH); `.revel` icon/MIME on Linux; GitHub release check; Update Now via `electron-updater` (Windows/Linux packaged builds; macOS falls back to the release page; release steps in BUILDING.md) |
 | `dialogWindow.js` | `openDialogWindow`: dialog windows (core and plugin) as non-modal children of the requesting window, so closing one returns to the builder instead of raising the main window |
@@ -247,7 +248,7 @@ window**, not extra windows.
 
 ## 6. Renderer: `http_admin/`
 
-Pages (all served at `/admin/` by the Vite server): `builder.html` (+ `builder.js`, `builder/*.js`),
+Pages (all served at `/admin/` by the local server): `builder.html` (+ `builder.js`, `builder/*.js`),
 `create.html` / `edit-metadata.html` (one entry script, `create.js`, plus ES modules in `http_admin/create/` — `metadata-form-core.js`, one `tab-*.js` per tab, and `templates.html` holding the fixed markup as `<template id="tpl-...">` elements that `initCore()` fetches and `cloneTemplate()` clones — driven by `presentation-schema.json` — a
 custom field schema, *not* JSON Schema), `settings.html` (+ `settings.js`, `sidebar.js`), `export.html`,
 `import-presentation.html`, `add-media.html`, `about.html`, `profile-dialog.html`,
@@ -273,7 +274,7 @@ imports and owns the single mutable `state` (`frontmatter`, `stacks[h][v] = {top
 | Extensibility | `extensions-host.js`: `window.RevelationBuilderHost` (API version 2) |
 
 Flow: **edit** → `state.stacks` → `markDirty()` → debounced `updatePreview` writes the full markdown to
-the temp file over IPC → Vite HMR reloads the preview iframe → iframe events keep the selection in sync.
+the temp file over IPC → the server's `reload-presentations` event reloads the preview iframe → iframe events keep the selection in sync.
 **Save** → `getFullMarkdown()` → IPC `savePresentationMarkdown`.
 
 **Plugin extension points** (client-side, `window.RevelationPlugins[name]`): `getBuilderExtensions`
@@ -391,7 +392,7 @@ builds the WordPress zip; `npm run dist-*` wraps that with `scripts/package.js`
 | Add a plugin | copy `plugins/test/`; read [PLUGINS.md](PLUGINS.md); add to `defaultPlugins` only if it should be on at first run |
 | Add a builder tool/panel | a plugin's `getBuilderExtensions`; or new module under `http_admin/builder/` wired in `events.js` |
 | Change slide markdown syntax | `revelation/js/compiler/` (see [revelation/doc/ARCHITECTURE.md](../../revelation/doc/ARCHITECTURE.md)) |
-| Add a server route | `revelation/vite.plugins.js` (note the trust tier — [SECURITY.md](../../revelation/doc/SECURITY.md)) |
+| Add a server route | `revelation/server/app.js` (note the trust tier — [SECURITY.md](../../revelation/doc/SECURITY.md)) |
 | Add a control-API route | `lib/presentationControlRoutes.js` (or `mediaApiRoutes.js` for the media library), or a plugin `api-server.js` |
 | Change how media is inserted or imported | builder: `http_admin/builder/media-insert.js` (lightbox), `media-drop.js`, `media.js`; main process: `lib/mediaImport.js`, `lib/pdfImport.js`; PDF window `http_admin/media-import/bulk-pdf.*`; Poppler lookup `lib/popplerResolver.js` |
 | Open a dialog window from a plugin or `lib/` | `AppContext.openDialogWindow({ event, plugin, page, query })` (`lib/dialogWindow.js`); not a `BrowserWindow` with `parent: AppContext.win` |

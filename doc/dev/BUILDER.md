@@ -13,14 +13,14 @@ This document covers non-obvious internal mechanics of the builder (`http_admin/
 
 The builder page itself never calls RevealRemote. RevealRemote lives entirely **inside the preview iframe**, which is a real Reveal.js presentation. The builder communicates with the iframe exclusively via a `postMessage` bridge (`revelation-builder-preview-bridge`). When the builder wants to pause or resume multiplex broadcasting, it sends a command string; the iframe obeys.
 
-Peers receive slide-state updates via the Socket.io broker embedded in the Vite server — they have no direct connection to the builder.
+Peers receive slide-state updates via the Socket.io broker in the local server (`revelation/server/main.js`) — they have no direct connection to the builder.
 
 ```
 Builder (outer page)
   │  postMessage commands:
   │  pauseRevealRemote / resumeRevealRemote
   ▼
-Preview iframe  ──RevealRemote plugin──▶  Socket.io broker (Vite server)
+Preview iframe  ──RevealRemote plugin──▶  Socket.io broker (local server)
                                                 │
                                        peer windows (followers)
 ```
@@ -95,16 +95,13 @@ tell peers anything, so send `close-presentation` first if peers should close.
 
 ### Peer repaint after edits
 
-Deliberate design for live events: edits made in the builder must not disrupt the big screen mid-show. In `setHotReloading()` (`revelation/js/presentations.js`) a peer (follower) that receives a Vite `reload-presentations` event does **not** reload; it marks the reload pending and waits for the next navigation message from the presenter (`RevealRemote.onBeforeSync`), then fades and reloads. A slide change on the peer also triggers the pending reload.
+Deliberate design for live events: edits made in the builder must not disrupt the big screen mid-show. The rule is in `setHotReloading()` (`revelation/js/presentations.js`) and applies to every window except the builder preview, which reloads on each save:
 
-- **Force a refresh:** toggle Link off and on. Re-linking sends `sendCurrentState()`, which counts as a navigation message and triggers the pending reload. The linked-state tooltip says so ("Toggle again for peer reload").
-- **Media blocks it:** while any `<audio>` is playing (or a foreground video on the current slide), the reload stays pending and the toggle has no effect. It runs on the next navigation after the media has stopped; media ending on its own does not trigger it.
-- **3-second guard:** a navigation within 3 s of the HMR event is ignored by `onBeforeSync` (treated as the same event).
-- **Re-link while dirty:** the builder remembers where peers were last sent (`peerLastSentIndices`, recorded on push and when the link breaks), saves, then waits before resuming. The server watcher debounces ~1.2 s (`presentation-watcher.js`), so peers get the HMR event at ≈1.3–2 s.
-  - *Same slide as peers* → waits `PEER_RELINK_SAME_SLIDE_MS` (1 s): the re-link normally arrives before the HMR event, so nothing is pending and nothing reloads (if the HMR does land first, the peer's 3 s guard ignores the re-link).
-  - *Different slide* → waits `PEER_RELINK_NEW_SLIDE_MS` (5.2 s): the re-link lands after the guard, so `onBeforeSync` fades to black, drops the navigation and reloads onto the fresh current slide (no visible jump to the new slide on stale content).
-  - Waiting less than the watcher debounce makes the re-link arrive *before* the HMR, leaving the reload pending.
-- **Toggle right after a manual save:** if the builder is already clean (e.g. Ctrl+S earlier) there is no wait, so a re-link more than 3 s after the save forces a reload even on the same slide.
+- A `reload-presentations` event (sent by the server's file watcher, `revelation/server/presentation-watcher.js`, ~1.2 s after the save) does **not** reload a live window. It marks the reload pending and remembers which slide the window was on.
+- **The next slide change reloads it.** On a peer (follower) that is the next navigation message from the presenter that moves to another slide: `RevealRemote.onBeforeSync` fades to black, drops the navigation and reloads, and the reloaded page picks up the presenter's current slide. A sync that stays on the same slide (fragments, a re-sent state) is applied normally. On a local window it is the `slidechanged` event.
+- **Saving again on the same slide reloads now.** A second event while the window is still on the slide it was on when the first arrived means "update what is on screen". The second save does not need a change: when a save leaves the file as it was, the wrapper's save handler (`save-presentation-markdown` in `lib/presentationBuilderWindow.js`) asks the server to send the event anyway (`serverManager.announcePresentationSaved`), since the watcher drops writes that change nothing.
+- **Media blocks it:** while any `<audio>` is playing (or a foreground video on the current slide), the reload stays pending. It runs on the next slide change after the media has stopped; media ending on its own does not trigger it.
+- **Re-link** (Link toggled back on) resumes RevealRemote, which sends the preview's current state. If the builder was dirty it saves first, then waits before resuming: `PEER_RELINK_SAME_SLIDE_MS` (1 s) when the builder is on the slide peers were last sent (`peerLastSentIndices`), `PEER_RELINK_NEW_SLIDE_MS` (5.2 s) otherwise, so the re-link arrives after the reload event. On another slide the peers then reload onto it; on the same slide the re-link changes nothing and the reload stays pending until the next slide change or another save. (The waits date from an older rule built on a 3-second guard and could be shortened.)
 
 ---
 
@@ -128,6 +125,6 @@ If the preview iframe reloads (e.g. after a preview refresh), RevealRemote reini
 
 ### How `multiplexId` is created
 
-The multiplexId is assigned by the **RevealRemote Socket.io broker** embedded in the Vite server (`createRevealRemoteBroker()` in `revelation/server/reveal-remote-broker.js`). The iframe's RevealRemote plugin connects as the presenter, and the broker returns a session multiplexId. The builder never touches the broker directly — it just polls the iframe until the ID appears, then uses it to build the follower URL.
+The multiplexId is assigned by the **RevealRemote Socket.io broker** in the local server (`createRevealRemoteBroker()` in `revelation/server/reveal-remote-broker.js`). The iframe's RevealRemote plugin connects as the presenter, and the broker returns a session multiplexId. The builder never touches the broker directly — it just polls the iframe until the ID appears, then uses it to build the follower URL.
 
 See also: `lib/serverManager.js` → `writeRevealRemoteJSFile()` for how `reveal-remote.js` is generated at startup to point the in-app presentation at the correct broker URL.

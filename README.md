@@ -33,7 +33,7 @@ If you're a developer or prefer building from source:
 
 This repository is responsible for the desktop wrapper and app UX. It:
 
-* Launches a local Vite server to serve Reveal.js-based presentations
+* Runs a local web server that serves Reveal.js-based presentations
 * Starts a Reveal.js Remote server for remote control and multi-screen
 * Opens a full Electron window pointed to the local server
 * Provides GUI flows for editing, media import, and export

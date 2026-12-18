@@ -13,14 +13,14 @@ Este documento cubre la mecánica interna poco evidente del constructor (`http_a
 
 La página del constructor nunca llama a RevealRemote. RevealRemote vive por completo **dentro del iframe de vista previa**, que es una presentación Reveal.js real. El constructor se comunica con el iframe exclusivamente mediante un puente `postMessage` (`revelation-builder-preview-bridge`). Cuando el constructor quiere pausar o reanudar la transmisión multiplex, envía una cadena de comando; el iframe la obedece.
 
-Los pares reciben las actualizaciones del estado de las diapositivas mediante el broker Socket.io integrado en el servidor Vite — no tienen conexión directa con el constructor.
+Los pares reciben las actualizaciones del estado de las diapositivas mediante el broker Socket.io del servidor local (`revelation/server/main.js`) — no tienen conexión directa con el constructor.
 
 ```
 Builder (outer page)
   │  postMessage commands:
   │  pauseRevealRemote / resumeRevealRemote
   ▼
-Preview iframe  ──RevealRemote plugin──▶  Socket.io broker (Vite server)
+Preview iframe  ──RevealRemote plugin──▶  Socket.io broker (local server)
                                                 │
                                        peer windows (followers)
 ```
@@ -95,16 +95,13 @@ del constructor; no le dice nada a los pares, así que envía primero `close-pre
 
 ### Repintado de los pares tras las ediciones
 
-Diseño deliberado para eventos en vivo: las ediciones hechas en el constructor no deben perturbar la pantalla grande a mitad de un evento. En `setHotReloading()` (`revelation/js/presentations.js`), un par (seguidor) que recibe un evento Vite `reload-presentations` **no** recarga; marca la recarga como pendiente y espera el siguiente mensaje de navegación del presentador (`RevealRemote.onBeforeSync`), y entonces hace un fundido y recarga. Un cambio de diapositiva en el par también dispara la recarga pendiente.
+Diseño deliberado para eventos en vivo: las ediciones hechas en el constructor no deben perturbar la pantalla grande a mitad de un evento. La regla está en `setHotReloading()` (`revelation/js/presentations.js`) y se aplica a toda ventana excepto la vista previa del constructor, que se recarga en cada guardado:
 
-- **Forzar una actualización:** desactiva y vuelve a activar el vínculo (Link). Al volver a vincular se envía `sendCurrentState()`, que cuenta como mensaje de navegación y dispara la recarga pendiente. La información emergente del estado vinculado lo indica ("Toggle again for peer reload").
-- **Los medios la bloquean:** mientras se reproduce cualquier `<audio>` (o un video en primer plano en la diapositiva actual), la recarga sigue pendiente y el interruptor no tiene efecto. Se ejecuta en la siguiente navegación después de que los medios se hayan detenido; que los medios terminen por sí solos no la dispara.
-- **Protección de 3 segundos:** una navegación dentro de los 3 s posteriores al evento HMR es ignorada por `onBeforeSync` (se trata como el mismo evento).
-- **Volver a vincular con cambios sin guardar:** el constructor recuerda dónde se enviaron los pares por última vez (`peerLastSentIndices`, registrado al enviar y cuando se rompe el vínculo), guarda y luego espera antes de reanudar. El observador del servidor aplica un debounce de ~1.2 s (`presentation-watcher.js`), de modo que los pares reciben el evento HMR en ≈1.3–2 s.
-  - *Misma diapositiva que los pares* → espera `PEER_RELINK_SAME_SLIDE_MS` (1 s): normalmente el nuevo vínculo llega antes del evento HMR, así que no hay nada pendiente y nada se recarga (si el HMR llega primero, la protección de 3 s del par ignora el nuevo vínculo).
-  - *Diapositiva distinta* → espera `PEER_RELINK_NEW_SLIDE_MS` (5.2 s): el nuevo vínculo llega después de la protección, por lo que `onBeforeSync` hace un fundido a negro, descarta la navegación y recarga sobre la diapositiva actual actualizada (sin un salto visible a la nueva diapositiva con contenido obsoleto).
-  - Esperar menos que el debounce del observador hace que el nuevo vínculo llegue *antes* del HMR, dejando la recarga pendiente.
-- **Alternar justo después de un guardado manual:** si el constructor ya está limpio (p. ej., Ctrl+S antes) no hay espera, por lo que volver a vincular más de 3 s después del guardado fuerza una recarga incluso en la misma diapositiva.
+- Un evento `reload-presentations` (enviado por el observador de archivos del servidor, `revelation/server/presentation-watcher.js`, ~1.2 s después del guardado) **no** recarga una ventana en vivo. Marca la recarga como pendiente y recuerda en qué diapositiva estaba la ventana.
+- **El siguiente cambio de diapositiva la recarga.** En un par (seguidor) es el siguiente mensaje de navegación del presentador que lleva a otra diapositiva: `RevealRemote.onBeforeSync` hace un fundido a negro, descarta la navegación y recarga, y la página recargada toma la diapositiva actual del presentador. Una sincronización que se queda en la misma diapositiva (fragmentos, un estado reenviado) se aplica con normalidad. En una ventana local es el evento `slidechanged`.
+- **Guardar otra vez en la misma diapositiva recarga de inmediato.** Un segundo evento mientras la ventana sigue en la diapositiva donde estaba cuando llegó el primero significa "actualiza lo que está en pantalla". El segundo guardado no necesita cambios: cuando un guardado deja el archivo igual, el manejador de guardado del wrapper (`save-presentation-markdown` en `lib/presentationBuilderWindow.js`) pide al servidor que envíe el evento de todos modos (`serverManager.announcePresentationSaved`), ya que el observador descarta las escrituras que no cambian nada.
+- **Los medios la bloquean:** mientras se reproduce cualquier `<audio>` (o un video en primer plano en la diapositiva actual), la recarga sigue pendiente. Se ejecuta en el siguiente cambio de diapositiva después de que los medios se hayan detenido; que los medios terminen por sí solos no la dispara.
+- **Volver a vincular** (Link activado de nuevo) reanuda RevealRemote, que envía el estado actual de la vista previa. Si el constructor tenía cambios sin guardar, primero guarda y luego espera antes de reanudar: `PEER_RELINK_SAME_SLIDE_MS` (1 s) cuando el constructor está en la diapositiva que se envió por última vez a los pares (`peerLastSentIndices`), `PEER_RELINK_NEW_SLIDE_MS` (5.2 s) en caso contrario, para que el nuevo vínculo llegue después del evento de recarga. En otra diapositiva los pares se recargan sobre ella; en la misma diapositiva el nuevo vínculo no cambia nada y la recarga sigue pendiente hasta el siguiente cambio de diapositiva u otro guardado. (Las esperas vienen de una regla anterior basada en una protección de 3 segundos y podrían acortarse.)
 
 ---
 
@@ -128,6 +125,6 @@ Si el iframe de vista previa se recarga (p. ej., tras una actualización de la v
 
 ### Cómo se crea el `multiplexId`
 
-El multiplexId lo asigna el **broker Socket.io de RevealRemote** integrado en el servidor Vite (`createRevealRemoteBroker()` en `revelation/server/reveal-remote-broker.js`). El plugin RevealRemote del iframe se conecta como presentador, y el broker devuelve un multiplexId de sesión. El constructor nunca toca el broker directamente — solo sondea el iframe hasta que aparece el ID y luego lo usa para construir la URL del seguidor.
+El multiplexId lo asigna el **broker Socket.io de RevealRemote** del servidor local (`createRevealRemoteBroker()` en `revelation/server/reveal-remote-broker.js`). El plugin RevealRemote del iframe se conecta como presentador, y el broker devuelve un multiplexId de sesión. El constructor nunca toca el broker directamente — solo sondea el iframe hasta que aparece el ID y luego lo usa para construir la URL del seguidor.
 
 Consulta también: `lib/serverManager.js` → `writeRevealRemoteJSFile()` para ver cómo se genera `reveal-remote.js` al iniciar, de modo que la presentación dentro de la app apunte a la URL correcta del broker.

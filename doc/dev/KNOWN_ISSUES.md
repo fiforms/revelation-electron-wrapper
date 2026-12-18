@@ -48,8 +48,8 @@ token guards the preview bridge only; it does not stop `window.parent` access. T
 `'*'` (`builder/preview.js`), as do the peer-share URL messages in `revelation/js/presentations.js` and `contextmenu.js`.
 
 Fix direction: drop `allow-same-origin`, so the frame gets an opaque origin and cannot touch the parent. The server
-no longer serves opaque origins: `createSandboxOriginGate` refuses `Origin: null` from loopback too and Vite's CORS is
-off, because any website can open a sandboxed iframe that looks exactly like this (loopback, `Origin: null`) and read
+no longer serves opaque origins: `createSandboxOriginGate` refuses `Origin: null` from loopback too and the server sends
+no CORS headers, because any website can open a sandboxed iframe that looks exactly like this (loopback, `Origin: null`) and read
 loopback-only routes. An opaque-origin preview therefore needs the server to recognise it some other way, for example a
 header Electron adds to the builder's requests (`session.webRequest.onBeforeSendHeaders`, which no web page can set),
 or the different-origin alternative below. Needs a check of what the deck needs from its real origin (storage, `index.json` and

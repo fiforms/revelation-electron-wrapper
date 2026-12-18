@@ -101,7 +101,7 @@ Peering lets one REVELation wrapper instance (the "master") remotely open/close 
 
 At runtime, the system uses:
 - mDNS (`bonjour-service`) for LAN discovery.
-- HTTP on the wrapper's Vite port for pairing and command bootstrap endpoints (HTTPS when `httpsEnabled` is on).
+- HTTP on the wrapper's local server port for pairing and command bootstrap endpoints (HTTPS when `httpsEnabled` is on).
 - Socket.IO for ongoing peer commands.
 - RSA-2048 signatures (SHA-256) for challenge-response identity checks and short-lived socket auth payload signing.
 - A shared pairing PIN, used once per follower to authorize enrollment.
@@ -113,8 +113,8 @@ Current peer protocol version: **2** (advertised as `peerProtocol` by `/peer/pub
 
 Protocol Direction Overview:
 - Master nodes advertise via mDNS and expose peering points via an HTTP protocol.
-- Pairing is initiated from the "follower" to the "master" The "follower" acts as the client and calls the candidate peer's HTTP (vite server) endpoints (running on `viteServerPort` port, typically 8000).
-- Command direction: followers keep outbound Socket.IO connections to each paired master and receive peer-command events via the Vite server Socket.IO endpoint (/peer-commands, also `viteServerPort`).
+- Pairing is initiated from the "follower" to the "master" The "follower" acts as the client and calls the candidate peer's HTTP (local server) endpoints (running on `viteServerPort` port, typically 8000).
+- Command direction: followers keep outbound Socket.IO connections to each paired master and receive peer-command events via the local server's Socket.IO endpoint (/peer-commands, also `viteServerPort`).
 
 ---
 
@@ -128,7 +128,7 @@ Ports:
 
 ---
 
-> **Implementation-specific note:** In this Electron wrapper, `/peer/*` is hosted on the Vite server (`viteServerPort`, typically 8000), hard-disabled unless `mdnsPublish === true`. Reveal Remote runs on the same Vite server (no separate port).
+> **Implementation-specific note:** In this Electron wrapper, `/peer/*` is hosted on the local server (`viteServerPort`, typically 8000), hard-disabled unless `mdnsPublish === true`. Reveal Remote runs on the same local server (no separate port).
 
 ---
 
@@ -460,7 +460,7 @@ When a follower is forgotten on the master, the master disconnects its sockets. 
 
 The master emits a `peer-command` event to every connected follower socket. Only enrolled followers can connect, so that means every paired follower. How a master's own UI hands a command to its socket server is up to each implementation and isn't part of the wire protocol.
 
-> **Implementation-specific note:** In this wrapper, the Electron main process sends `{ type: "peer-command", command }` to the Vite utility process over `parentPort` (`sendPeerCommand()` in `lib/peerCommandClient.js`), and the reply carries any error. There is deliberately **no HTTP endpoint** for this. Before 1.0.11 it was `POST /peer/command`, restricted to loopback callers. But a loopback check can't stop a web page open in a browser on the same machine from POSTing to `127.0.0.1`, so any site could push presentations to every follower. A compatible implementation that keeps an HTTP endpoint for this should require a secret the browser can't know, not just a loopback address.
+> **Implementation-specific note:** In this wrapper, the Electron main process sends `{ type: "peer-command", command }` to the server's utility process over `parentPort` (`sendPeerCommand()` in `lib/peerCommandClient.js`), and the reply carries any error. There is deliberately **no HTTP endpoint** for this. Before 1.0.11 it was `POST /peer/command`, restricted to loopback callers. But a loopback check can't stop a web page open in a browser on the same machine from POSTing to `127.0.0.1`, so any site could push presentations to every follower. A compatible implementation that keeps an HTTP endpoint for this should require a secret the browser can't know, not just a loopback address.
 
 ---
 
@@ -627,7 +627,7 @@ Config keys relevant to peering:
 
 ---
 
-Master side: `peer-followers.json` in the Electron `userData` directory. Only the Vite server process writes it. The Electron main process reads it for Settings and asks the Vite process to forget followers.
+Master side: `peer-followers.json` in the Electron `userData` directory. Only the local server process writes it. The Electron main process reads it for Settings and asks the server process to forget followers.
 ```json
 {
   "version": 1,

@@ -48,7 +48,7 @@ throw is already handled everywhere by `lib/yamlParse.js` `parseYamlOrEmpty` (an
 |------|-------------------|
 | `revelation/js/compiler/markdown-compiler.js` ~L86 | `{malformed YAML}` placeholder |
 | `revelation/js/presentationlist.js` ~L737 | returns `{}` |
-| `revelation/vite.plugins.js` `readFrontMatterData` ~L13 | `yaml.loadAll` (the correct one), throws, caller builds placeholder |
+| `revelation/server/presentation-index.js` `readFrontMatterData` ~L20 | `yaml.loadAll` (the correct one), throws, caller builds placeholder |
 | `revelation/js/presentation-bootstrap.js` ~L262, `handout.js` ~L216 | `load(x) \|\| {}` — throws on empty |
 | `http_admin/builder/markdown.js` (`extractFrontMatter`, `parseFrontMatterText`) | CRLF-tolerant; silently merges `imports` |
 | `http_admin/create.js` (edit-mode load) | LF-only |
@@ -120,7 +120,7 @@ predictable names in `os.tmpdir()`.
 | D2 | Admin window boilerplate: `new BrowserWindow({… preload}); setMenu(null); loadURL(base+path)` | `aboutWindow`, `exportWindow`, `createPresentation`, `presentationBuilderWindow` | `openAdminWindow(AppContext, {path, query, width, height})` (e.g. `lib/adminWindow.js`) |
 | D3 | External-link policy (`isExternalURL` + `setWindowOpenHandler` + `will-navigate` + `shell.openExternal`) | `mainWindow.js` ×2, `handoutWindow`, `presentationWindow` ×3, `presentationBuilderWindow`, `mainMenu` (no catch), `otherEventHandlers` (no catch); renderer `openExternalIfNeeded` in `preload_handout.js` and `preload_presentation.js` | `attachExternalLinkPolicy(webContents, {allowOrigin})` + `openExternalSafe(url)` with http/https/mailto allow-list and `.catch` (check whether sandboxed preloads can `require` a shared file) |
 | D5 | `normalizeZoomFactor` | `appContext.js`, `otherEventHandlers.js` ~L90 | export once |
-| D8 | `deriveThumbnailName(mdFile)` | `exportWindow.js` ~L20, `createPresentation.js` ~L69, `presentationBuilderWindow.js` ~L112, `revelation/vite.plugins.js` ~L218, `presentationlist.js` ~L754 | one export (exportWindow owns thumbnail generation); the submodule copy must stay in sync by convention |
+| D8 | `deriveThumbnailName(mdFile)` | `exportWindow.js` ~L20, `createPresentation.js` ~L69, `presentationBuilderWindow.js` ~L112, `revelation/server/presentation-index.js` ~L54, `presentationlist.js` ~L754 | one export (exportWindow owns thumbnail generation); the submodule copy must stay in sync by convention |
 | D9 | Theme-CSS exclusion list `['handout.css','presentations.css','medialibrary.css','lowerthirds.css','confidencemonitor.css','notes-teleprompter.css']` | `otherEventHandlers.js getAvailableThemes` and `themeThumbnailer.js` (commit 1c6d079 had to fix one of them) | `listThemeFiles(revelationDir)` exported once; the IPC handler also has its own 4-candidate directory search the thumbnailer lacks |
 | D10 | Wayland/X11 detection (`--ozone-platform=x11` argv scan; `isGnomeWayland`/`isKdeWayland` are copies) | `presentationWindow.js` (inline ~L245, `hasOzoneX11Override` ~L546), `otherEventHandlers.js` ~L410 | `lib/session.js` (`isWayland()`, `desktopIs('GNOME'\|'KDE')`) |
 | D11 | `delay()`, execFile-promise wrapper, XDG data home | `gnomeWindowHelper`, `kwinWindowHelper`, `linuxFileIcon` | `lib/util/proc.js`, `xdgDataHome()` (low priority) |
@@ -167,7 +167,7 @@ predictable names in `os.tmpdir()`.
 
 - Folder walkers: `presentationManifest.collectManifestFiles`, `revelFormat.planRevelContents`, `exportPresentation.collectMarkdownFilesRecursive` (~L296) and `copyDir`, `presentationBuilderWindow.js` ~L48 (another `collectMarkdownFilesRecursive`) → one `walkFiles(root, {skipHidden})`.
 - POSIX normalisation: `revelFormat.toPosix`, `presentationManifest.toPosixPath`, `exportPresentation.toPosixRel`.
-- Submodule: `copyRecursiveSync` ×3 (`vite.plugins.js`, `scripts/copy-fonts.js`, `scripts/init-presentations.js`) — `fs.cpSync` replaces all.
+- Submodule: `copyRecursiveSync` ×2 (`scripts/copy-fonts.js`, `scripts/init-presentations.js`) — `fs.cpSync` replaces all.
 - "Append markdown to a presentation": `appendSlidesMarkdown` copied in `adventisthymns/plugin.js` and `hymnary/plugin.js`; `bibletext insert-passage` does the same without an exists-check → `lib/presentationFiles.js appendMarkdown(slug, mdFile, text)` (validated).
 
 ---
@@ -212,9 +212,9 @@ predictable names in `os.tmpdir()`.
 
 ## 13. Presentation listing and thumbnails
 
-Presentation listing: `revelation/server/presentation-index.js` (server walk + front matter → `index.json`) vs `presentationlist.js loadPresentationDetails` (re-fetches and re-parses each md client-side) vs `lib/` listing code. "Hidden alternative" rules live in `vite.plugins.js isHiddenAlternativeMetadata`, `loader-dom.js createAlternativeSelector` and the bootstrap's `rawKey !== 'self' && langCode !== 'hidden'`.
+Presentation listing: `revelation/server/presentation-index.js` (server walk + front matter → `index.json`) vs `presentationlist.js loadPresentationDetails` (re-fetches and re-parses each md client-side) vs `lib/` listing code. "Hidden alternative" rules live in `revelation/server/presentation-index.js isHiddenAlternativeMetadata`, `loader-dom.js createAlternativeSelector` and the bootstrap's `rawKey !== 'self' && langCode !== 'hidden'`.
 
-Thumbnail generation exists in four forms — the server's `/thumbs_<key>` ffmpeg (`createThumbnailGenerator` in `revelation/server/thumbnails.js`), slide capture (`exportWindow.js`), media `.thumbnail.jpg` (media library), theme thumbnails (`menu:generate-theme-thumbnails`) — sharing only the naming and 320 px size by convention. `vite.plugins.js` also has two local-IP helpers (`getLocalIpAddress` is dead).
+Thumbnail generation exists in four forms — the server's `/thumbs_<key>` ffmpeg (`createThumbnailGenerator` in `revelation/server/thumbnails.js`), slide capture (`exportWindow.js`), media `.thumbnail.jpg` (media library), theme thumbnails (`menu:generate-theme-thumbnails`) — sharing only the naming and 320 px size by convention. `revelation/server/app.js` also has its own `getLocalIp` helper.
 
 ---
 

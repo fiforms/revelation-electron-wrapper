@@ -103,7 +103,7 @@ El emparejamiento permite que una instancia del wrapper REVELation (el "maestro"
 
 En tiempo de ejecución, el sistema usa:
 - mDNS (`bonjour-service`) para el descubrimiento en la LAN.
-- HTTP en el puerto Vite del wrapper para los endpoints de emparejamiento y de bootstrap de comandos (HTTPS cuando `httpsEnabled` está activado).
+- HTTP en el puerto del servidor local del wrapper para los endpoints de emparejamiento y de bootstrap de comandos (HTTPS cuando `httpsEnabled` está activado).
 - Socket.IO para los comandos peer continuos.
 - Firmas RSA-2048 (SHA-256) para las verificaciones de identidad desafío-respuesta y la firma de payloads de autenticación de socket de corta duración.
 - Un PIN de emparejamiento compartido, usado una vez por seguidor para autorizar la inscripción.
@@ -115,8 +115,8 @@ Versión actual del protocolo peer: **2** (anunciada como `peerProtocol` por `/p
 
 Resumen de la dirección del protocolo:
 - Los nodos maestros anuncian por mDNS y exponen puntos de emparejamiento mediante un protocolo HTTP.
-- El emparejamiento se inicia desde el "seguidor" hacia el "maestro". El "seguidor" actúa como cliente y llama a los endpoints HTTP (servidor vite) del peer candidato (ejecutándose en el puerto `viteServerPort`, típicamente 8000).
-- Dirección de los comandos: los seguidores mantienen conexiones Socket.IO salientes hacia cada maestro emparejado y reciben eventos peer-command mediante el endpoint Socket.IO del servidor Vite (/peer-commands, también en `viteServerPort`).
+- El emparejamiento se inicia desde el "seguidor" hacia el "maestro". El "seguidor" actúa como cliente y llama a los endpoints HTTP (servidor local) del peer candidato (ejecutándose en el puerto `viteServerPort`, típicamente 8000).
+- Dirección de los comandos: los seguidores mantienen conexiones Socket.IO salientes hacia cada maestro emparejado y reciben eventos peer-command mediante el endpoint Socket.IO del servidor local (/peer-commands, también en `viteServerPort`).
 
 ---
 
@@ -130,7 +130,7 @@ Puertos:
 
 ---
 
-> **Nota específica de la implementación:** En este wrapper Electron, `/peer/*` se aloja en el servidor Vite (`viteServerPort`, típicamente 8000), y está totalmente deshabilitado a menos que `mdnsPublish === true`. Reveal Remote se ejecuta en el mismo servidor Vite (sin puerto separado).
+> **Nota específica de la implementación:** En este wrapper Electron, `/peer/*` se aloja en el servidor local (`viteServerPort`, típicamente 8000), y está totalmente deshabilitado a menos que `mdnsPublish === true`. Reveal Remote se ejecuta en el mismo servidor local (sin puerto separado).
 
 ---
 
@@ -464,7 +464,7 @@ Cuando un seguidor es olvidado en el maestro, el maestro desconecta sus sockets.
 
 El maestro emite un evento `peer-command` a cada socket de seguidor conectado. Solo los seguidores inscritos pueden conectarse, así que eso significa todos los seguidores emparejados. Cómo la propia interfaz de un maestro entrega un comando a su servidor de sockets depende de cada implementación y no forma parte del protocolo wire.
 
-> **Nota específica de la implementación:** En este wrapper, el proceso principal de Electron envía `{ type: "peer-command", command }` al proceso utilitario de Vite mediante `parentPort` (`sendPeerCommand()` en `lib/peerCommandClient.js`), y la respuesta lleva cualquier error. Deliberadamente **no hay endpoint HTTP** para esto. Antes de 1.0.11 era `POST /peer/command`, restringido a llamadores loopback. Pero una verificación de loopback no puede impedir que una página web abierta en un navegador de la misma máquina haga POST a `127.0.0.1`, así que cualquier sitio podría enviar presentaciones a todos los seguidores. Una implementación compatible que conserve un endpoint HTTP para esto debería exigir un secreto que el navegador no pueda conocer, no solo una dirección loopback.
+> **Nota específica de la implementación:** En este wrapper, el proceso principal de Electron envía `{ type: "peer-command", command }` al proceso utilitario del servidor mediante `parentPort` (`sendPeerCommand()` en `lib/peerCommandClient.js`), y la respuesta lleva cualquier error. Deliberadamente **no hay endpoint HTTP** para esto. Antes de 1.0.11 era `POST /peer/command`, restringido a llamadores loopback. Pero una verificación de loopback no puede impedir que una página web abierta en un navegador de la misma máquina haga POST a `127.0.0.1`, así que cualquier sitio podría enviar presentaciones a todos los seguidores. Una implementación compatible que conserve un endpoint HTTP para esto debería exigir un secreto que el navegador no pueda conocer, no solo una dirección loopback.
 
 ---
 
@@ -631,7 +631,7 @@ Esquema persistido de `pairedMasters[]`:
 
 ---
 
-Lado del maestro: `peer-followers.json` en el directorio `userData` de Electron. Solo el proceso del servidor Vite lo escribe. El proceso principal de Electron lo lee para Settings y pide al proceso de Vite que olvide seguidores.
+Lado del maestro: `peer-followers.json` en el directorio `userData` de Electron. Solo el proceso del servidor local lo escribe. El proceso principal de Electron lo lee para Settings y pide al proceso del servidor que olvide seguidores.
 ```json
 {
   "version": 1,

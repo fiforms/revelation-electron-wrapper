@@ -262,7 +262,7 @@ En la máquina que debe actuar como maestra:
 1. Abre `Settings...`.
 2. Configura `Networking` en `network`.
 3. Habilita `Enable Master Mode (mDNS Publish and Peering Endpoints)`.
-4. Verifica `Vite Server Port` (comúnmente `8000`).
+4. Verifica `Puerto del Servidor` (comúnmente `8000`).
 5. Confirma el `Pairing PIN`.
 
 En la máquina que debe actuar como seguidora:
@@ -285,7 +285,7 @@ Si el descubrimiento no funciona, usa el emparejamiento manual por IP:
 1. Abre `Peer Presenter Pairing...` en el seguidor.
 2. Haz clic en `Manual Pairing...`.
 3. En `Pair by IP Address`, ingresa la IP del maestro (ejemplo `192.168.1.50`).
-4. Ingresa `Pairing Port` (normalmente el `Vite Server Port` del maestro, comúnmente `8000`).
+4. Ingresa `Pairing Port` (normalmente el `Puerto del Servidor` del maestro, comúnmente `8000`).
 5. Haz clic en `Pair` e ingresa el `Pairing PIN` del maestro.
 
 Si esto funciona, mDNS puede seguir siendo inestable; el emparejamiento manual sigue funcionando como alternativa.
@@ -312,7 +312,7 @@ También verifica que ambas máquinas sigan en la misma red accesible y que no h
 ### Notas de firewall y red
 
 - mDNS usa DNS multicast en redes locales y comúnmente está bloqueado por políticas de firewall.
-- El emparejamiento y los comandos peer requieren conectividad TCP al `Vite Server Port` del maestro (a menudo `8000`).
+- El emparejamiento y los comandos peer requieren conectividad TCP al `Puerto del Servidor` del maestro (a menudo `8000`).
 - Si usas redes enrutadas/VLAN, espera que falle el descubrimiento y prefiere el emparejamiento manual por IP.
 
 ---

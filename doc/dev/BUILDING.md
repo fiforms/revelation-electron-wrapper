@@ -321,7 +321,7 @@ If you see errors building native modules, ensure you have platform-specific bui
 
 ## Project Structure
 
-- `revelation/` — REVELation core framework submodule (Reveal.js, built with Vite)
+- `revelation/` — REVELation core framework submodule (Reveal.js; its browser modules, offline bundle and theme CSS are built with esbuild and sass)
 - `plugins/` — Plugin modules (BibleText, MediaFX, etc.)
 - `WordPress/` — WordPress plugin source
 - `scripts/` — Build and utility scripts

@@ -6,7 +6,7 @@ El servidor de API opcional proporciona endpoints HTTP para controlar presentaci
 
 ## Resumen
 
-El servidor de API está **habilitado por defecto** (clave de configuración `apiServerEnabled`; establécela en `false` para desactivarlo) y se ejecuta como un segundo servidor HTTP, separado del servidor Vite. Escucha en `127.0.0.1:<port>` (solo localhost). Este documento cubre las APIs de **Control de presentaciones**. Hay APIs adicionales basadas en plugins (texto bíblico, biblioteca de medios, etc.) disponibles en [TEMPLATE.AGENTS.md](../revelation/doc/TEMPLATE.AGENTS.md).
+El servidor de API está **habilitado por defecto** (clave de configuración `apiServerEnabled`; establécela en `false` para desactivarlo) y se ejecuta como un segundo servidor HTTP, separado del servidor local de presentaciones. Escucha en `127.0.0.1:<port>` (solo localhost). Este documento cubre las APIs de **Control de presentaciones**. Hay APIs adicionales basadas en plugins (texto bíblico, biblioteca de medios, etc.) disponibles en [TEMPLATE.AGENTS.md](../revelation/doc/TEMPLATE.AGENTS.md).
 
 ---
 
@@ -29,8 +29,8 @@ Edita tu archivo de configuración (`~/.config/revelation-electron/config.json`)
 Reinicia la aplicación. La API estará disponible en `http://127.0.0.1:8900/api`.
 
 > **Nota sobre el puerto.** El valor predeterminado era `8001` en versiones anteriores, que caía dentro
-> del rango que el servidor Vite explora cuando su propio puerto (8000) está ocupado, así que un
-> puerto 8000 ocupado podía empujar a Vite hacia el servidor de API. Las configuraciones existentes conservan
+> del rango que el servidor local explora cuando su propio puerto (8000) está ocupado, así que un
+> puerto 8000 ocupado podía empujar al servidor local hacia el puerto del servidor de API. Las configuraciones existentes conservan
 > el puerto que ya tienen y siguen funcionando; solo cambió el valor predeterminado para
 > instalaciones nuevas. Verifica el puerto real en Settings → API Server Port, o
 > en el registro de inicio (`[apiServer] Listening on …`).

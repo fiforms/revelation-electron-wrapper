@@ -28,9 +28,9 @@ usan el relay, porque no tienen nada local con qué comunicarse.
 
 ## Por qué un modo dedicado
 
-El servidor Vite aloja mucho más que los sockets: el árbol de presentaciones, el
+El servidor local aloja mucho más que los sockets: el árbol de presentaciones, el
 árbol de plugins, un servicio de miniaturas que lanza `ffmpeg`, una interfaz de administración, los endpoints
-de emparejamiento peer y la raíz estática propia de Vite, incluido `/@fs`. Varios de
+de emparejamiento peer y las páginas y scripts de la aplicación. Varios de
 ellos están protegidos solo por una verificación de loopback —
 `isLoopbackAddress(req.socket.remoteAddress)`.
 
@@ -51,18 +51,17 @@ no hay nada detrás de las verificaciones a lo que llegar.
 ```bash
 cd revelation
 npm ci
-npm run relay          # REVELATION_PUBLIC_SERVER=1 vite --host
+npm run relay          # REVELATION_PUBLIC_SERVER=1 node server/main.js --host
 ```
 
 Equivalentes:
 
 ```bash
-REVELATION_PUBLIC_SERVER=1 npx vite --host --port 8000
-npx vite --host --public-server
+REVELATION_PUBLIC_SERVER=1 node server/main.js --host --port 8000
+node server/main.js --host --public-server
 ```
 
-Prefiere la variable de entorno. No puede colisionar con el análisis de opciones de la CLI
-de Vite, y sobrevive a que un administrador de procesos la envuelva.
+Prefiere la variable de entorno: sobrevive a que un administrador de procesos la envuelva.
 
 Confirma el banner al iniciar:
 
@@ -71,12 +70,12 @@ Confirma el banner al iniciar:
 ```
 🔒 PUBLIC RELAY MODE
    serving: /socket.io, /presenter-plugins-socket, /_remote/ui/
-   disabled: presentations, plugins, thumbnails, media, admin, peer endpoints, file watching, Vite static root
+   disabled: presentations, plugins, thumbnails, media, admin, peer endpoints, file watching, static root
 ```
 
 Si esa línea no aparece, el modo **no** está activo — no expongas el puerto.
-La causa más común es iniciar Vite desde el directorio de trabajo equivocado, de modo que
-`vite.config.js` (y por lo tanto el plugin) nunca se carga.
+La causa más común es un administrador de procesos que descarta la variable de
+entorno; pasa también `--public-server`.
 
 ---
 
@@ -100,7 +99,7 @@ Explícitamente **no** se montan:
 - `/media-share/<token>`, `/publish/`, `/admin/`
 - `/peer/*` y el servidor Socket.IO `/peer-commands`
 - `**/index.json`
-- La raíz estática de Vite, `/@fs`, `/@id`, `/@vite/client`
+- Las páginas de la aplicación, `/js/`, `/vendor/` y `assets/`; ni nada de lo que servía el servidor de desarrollo de Vite (`/@fs`, `/@id`, `/@vite/client`)
 - El observador de archivos chokidar y la generación de índices de presentaciones/medios
 
 Por lo tanto, un relay no necesita directorio de presentaciones, ni `config.json`, ni

@@ -62,7 +62,7 @@ bootstrap and the compiler) or a plugin dependency.
 
 ## Replace the Vite dev server at runtime
 
-**Decided 2026-12-17; steps 1–6 done the same day.** The app serves everything through Vite's *dev* server. The default
+**Decided 2026-12-17; all seven steps done the same day.** Until then the app served everything through Vite's *dev* server. The default
 `localhost` mode binds it to loopback; the Network setting starts it with `--host` (with `allowedHosts: true`),
 which is what LAN viewers, remotes and peers need. Almost every Vite advisory of the last two years
 (`server.fs.deny` bypasses, `/__open-in-editor`, the GHSA-p4f5-76q4-ffq7 RCE) applies when the dev server is
@@ -125,11 +125,14 @@ are connect-style middleware and socket brokers; `vite.plugins.js` only assemble
    Vite). Also dropped the unused top-level `cors` dependency and declared `serve-static`, which `server/` requires
    directly. `revelation/node_modules` went from 185 MB to 147 MB in a developer checkout; the packaged app and
    its userData mirror lose Vite, rolldown and lightningcss.
-7. **Docs:** `revelation/doc/SECURITY.md` endpoint table (drop the `/@fs`, `/node_modules` rows; add
-   `/server-events-socket`), `revelation/doc/ARCHITECTURE.md`, `doc/dev/ARCHITECTURE.md` (`AGENTS.md` and
-   `CLAUDE.md` updated with step 5), setting names (`viteServerPort` can stay as a config key). The
-   WordPress runtime copy of the page scripts (`WordPress/.../assets/runtime/js`) needs checking for the old
-   `import.meta.hot` code when it is next synced.
+7. **Docs** (done 2026-12-17): `revelation/doc/SECURITY.md` endpoint map (the pages, `/js`, `/vendor`,
+   `/reveal-remote.js`, `/server-events-socket`; no `/@fs`, `/node_modules` or `/__open-in-editor` rows),
+   `revelation/doc/ARCHITECTURE.md`, `REVERSE_PROXY.md`, `doc/dev/ARCHITECTURE.md`, `BUILDER.md` (the live-reload
+   rule), `PEERING.md`, `PUBLIC_RELAY.md`, `REFACTOR_CANDIDATES.md`, the user docs (Settings label "Server Port"),
+   the mediashare and bibletext-live READMEs, and the Spanish translations of each. The WordPress runtime copy
+   (`assets/runtime/js`) holds only the offline bundle and translations, with no `import.meta.hot` code; the next
+   `scripts/wp-sync-runtime-assets.js` run brings the esbuild-built bundle, whose server-events code is inert in
+   hosted decks (`window.__revelationHostedRoute`).
 
 ### Behaviour to decide deliberately, not by accident
 

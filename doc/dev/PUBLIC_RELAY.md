@@ -28,9 +28,9 @@ use the relay, because there is nothing local for them to talk to.
 
 ## Why a dedicated mode
 
-The Vite server hosts a lot besides the sockets: the presentations tree, the
+The local server hosts a lot besides the sockets: the presentations tree, the
 plugin tree, a thumbnail service that spawns `ffmpeg`, an admin UI, peer
-pairing endpoints, and Vite's own static root including `/@fs`. Several of
+pairing endpoints, and the app's pages and scripts. Several of
 those are protected only by a loopback check —
 `isLoopbackAddress(req.socket.remoteAddress)`.
 
@@ -51,18 +51,17 @@ nothing behind the gates to reach.
 ```bash
 cd revelation
 npm ci
-npm run relay          # REVELATION_PUBLIC_SERVER=1 vite --host
+npm run relay          # REVELATION_PUBLIC_SERVER=1 node server/main.js --host
 ```
 
 Equivalents:
 
 ```bash
-REVELATION_PUBLIC_SERVER=1 npx vite --host --port 8000
-npx vite --host --public-server
+REVELATION_PUBLIC_SERVER=1 node server/main.js --host --port 8000
+node server/main.js --host --public-server
 ```
 
-Prefer the environment variable. It cannot collide with Vite's own CLI option
-parsing, and it survives being wrapped by a process manager.
+Prefer the environment variable: it survives being wrapped by a process manager.
 
 Confirm the banner on startup:
 
@@ -71,12 +70,12 @@ Confirm the banner on startup:
 ```
 🔒 PUBLIC RELAY MODE
    serving: /socket.io, /presenter-plugins-socket, /_remote/ui/
-   disabled: presentations, plugins, thumbnails, media, admin, peer endpoints, file watching, Vite static root
+   disabled: presentations, plugins, thumbnails, media, admin, peer endpoints, file watching, static root
 ```
 
 If that line is absent, the mode is **not** active — do not expose the port.
-The most common cause is starting Vite from the wrong working directory, so
-`vite.config.js` (and therefore the plugin) never loads.
+The most common cause is a process manager that drops the environment
+variable; pass `--public-server` as well.
 
 ---
 
@@ -100,7 +99,7 @@ Explicitly **not** mounted:
 - `/media-share/<token>`, `/publish/`, `/admin/`
 - `/peer/*` and the `/peer-commands` Socket.IO server
 - `**/index.json`
-- Vite's static root, `/@fs`, `/@id`, `/@vite/client`
+- The app's pages, `/js/`, `/vendor/` and `assets/`; and none of what Vite's dev server used to serve (`/@fs`, `/@id`, `/@vite/client`)
 - The chokidar file watcher and presentation/media index generation
 
 A relay therefore needs no presentations directory, no `config.json`, no

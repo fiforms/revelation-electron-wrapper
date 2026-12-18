@@ -153,7 +153,7 @@ Para un comportamiento de red más detallado, consulta [doc/dev/PEERING.md](dev/
 
 - Una clave incluida en la URL del servidor local. **Reset Key** genera una nueva; hazlo si sospechas de acceso no autorizado. Los enlaces antiguos dejan de funcionar. El servidor de API local también usa esta clave para la autenticación.
 
-### Vite Server Port
+### Puerto del Servidor
 
 - El puerto web local que usa la app. Por defecto `8000`; cámbialo solo si otro programa lo usa.
 

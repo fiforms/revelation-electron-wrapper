@@ -153,7 +153,7 @@ For deeper network behavior, see [doc/dev/PEERING.md](dev/PEERING.md).
 
 - A key included in the local server URL. **Reset Key** generates a new one; do this if you suspect unauthorized access. Old links stop working. The local API server also uses this key for authentication.
 
-### Vite Server Port
+### Server Port
 
 - The local web port used by the app. Default `8000`; change it only if another program uses it.
 

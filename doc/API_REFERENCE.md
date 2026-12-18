@@ -6,7 +6,7 @@ The optional API server provides HTTP endpoints for controlling presentations, m
 
 ## Overview
 
-The API server is **enabled by default** (config key `apiServerEnabled`; set it to `false` to turn it off) and runs as a second HTTP server, separate from the Vite server. It listens on `127.0.0.1:<port>` (localhost only). This document covers the **Presentation Control** APIs. Additional plugin-based APIs (Bible text, media library, etc.) are available in [TEMPLATE.AGENTS.md](../revelation/doc/TEMPLATE.AGENTS.md).
+The API server is **enabled by default** (config key `apiServerEnabled`; set it to `false` to turn it off) and runs as a second HTTP server, separate from the local presentation server. It listens on `127.0.0.1:<port>` (localhost only). This document covers the **Presentation Control** APIs. Additional plugin-based APIs (Bible text, media library, etc.) are available in [TEMPLATE.AGENTS.md](../revelation/doc/TEMPLATE.AGENTS.md).
 
 ---
 
@@ -27,8 +27,8 @@ Edit your config file (`~/.config/revelation-electron/config.json`):
 Restart the app. The API will be available at `http://127.0.0.1:8900/api`.
 
 > **Port note.** The default was `8001` in earlier versions, which sat inside
-> the range the Vite server scans when its own port (8000) is taken — so an
-> occupied port 8000 could push Vite onto the API server. Existing configs keep
+> the range the local server scans when its own port (8000) is taken — so an
+> occupied port 8000 could push the local server onto the API server's port. Existing configs keep
 > whatever port they already have and continue to work; only the default for
 > new installs moved. Check the actual port in Settings → API Server Port, or
 > in the startup log (`[apiServer] Listening on …`).

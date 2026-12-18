@@ -253,7 +253,7 @@ On the machine that should act as the master:
 1. Open `Settings...`.
 2. Set `Networking` to `network`.
 3. Enable `Enable Master Mode (mDNS Publish and Peering Endpoints)`.
-4. Verify `Vite Server Port` (default is commonly `8000`).
+4. Verify `Server Port` (default is commonly `8000`).
 5. Confirm the `Pairing PIN`.
 
 On the machine that should act as the follower:
@@ -276,7 +276,7 @@ If discovery does not work, use manual pairing by IP:
 1. Open `Peer Presenter Pairing...` on the follower.
 2. Click `Manual Pairing...`.
 3. In `Pair by IP Address`, enter the master IP (example `192.168.1.50`).
-4. Enter `Pairing Port` (usually the master's `Vite Server Port`, commonly `8000`).
+4. Enter `Pairing Port` (usually the master's `Server Port`, commonly `8000`).
 5. Click `Pair` and enter the master's `Pairing PIN`.
 
 If this succeeds, mDNS can remain unreliable; manual pairing still works as a fallback.
@@ -303,7 +303,7 @@ Also verify both machines are still on the same reachable network and no host fi
 ### Firewall and network notes
 
 - mDNS uses multicast DNS on local networks and is commonly blocked by firewall policies.
-- Peer pairing/commands require TCP connectivity to the master's `Vite Server Port` (often `8000`).
+- Peer pairing/commands require TCP connectivity to the master's `Server Port` (often `8000`).
 - If you're using routed/VLAN networks, expect discovery to fail and prefer manual pairing by IP.
 
 ---

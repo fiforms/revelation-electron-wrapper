@@ -69,7 +69,7 @@ mediante Socket.IO a una sala asociada a un identificador por sesión generado a
 navegadores remotos, se une a esa sala y renderiza lo que recibe.
 
 > **Nota:** La entrega es solo por Socket.IO. De forma predeterminada, el proceso principal se conecta al propio
-> servidor de este equipo (`/presenter-plugins-socket` en el puerto de Vite); cuando
+> servidor de este equipo (`/presenter-plugins-socket` en el puerto del servidor local); cuando
 > `useRemotePublicServer` está activado usa en su lugar la URL absoluta de `presenterPluginsPublicServer`.
 > No hay un mecanismo alternativo sin conexión.
 

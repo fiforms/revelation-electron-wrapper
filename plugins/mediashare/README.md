@@ -18,7 +18,7 @@ The normal workflow for showing media to peers requires creating a presentation,
 
 ## Usage
 
-1. Switch to **LAN (network) mode** in Settings — peers on other devices need to be able to reach the master's Vite server.
+1. Switch to **LAN (network) mode** in Settings — peers on other devices need to be able to reach the master's local server.
 2. Open **Presentation → Share Media to Peers…** from the menu bar.
 3. Click **Share a Media File…** and pick a file from anywhere on the local filesystem.
 4. The file opens in the local presentation window and is served by token URL; press Z there to push it to peers. The management panel shows all active shares.
@@ -36,11 +36,11 @@ A naive approach to serving an arbitrary local file over the network — such as
 
 **Token registry** (`createMediaShare()` in `revelation/server/media-share.js`)
 
-A `Map<token, { absolutePath, mimeType }>` owned by the plugin instance lives inside the Vite utility process. It is the sole source of truth for which files are currently shareable. The real file path is never transmitted to any client; only the opaque token leaves the server.
+A `Map<token, { absolutePath, mimeType }>` owned by the plugin instance lives inside the server's utility process. It is the sole source of truth for which files are currently shareable. The real file path is never transmitted to any client; only the opaque token leaves the server.
 
-**`parentPort` message listener** (`revelation/vite.plugins.js`, handled by `handleParentMessage()` in `server/media-share.js`)
+**`parentPort` message listener** (`revelation/server/app.js`, handled by `handleParentMessage()` in `server/media-share.js`)
 
-Because Vite runs in an Electron `utilityProcess.fork()`, it is isolated from the main process. The two sides communicate via Electron's built-in utility-process IPC channel. The Vite process listens for two message types:
+Because the local server (`revelation/server/main.js`) runs in an Electron `utilityProcess.fork()`, it is isolated from the main process. The two sides communicate via Electron's built-in utility-process IPC channel. The server process listens for two message types:
 
 - `register-media-token` — adds `{ absolutePath, mimeType }` to the Map under the given token.
 - `revoke-media-token` — removes the entry, making the URL return 404 immediately.
@@ -53,7 +53,7 @@ Wrapper methods on the `serverManager` object. They generate the token and call 
 
 **`/media-share/<token>` middleware** (`revelation/server/media-share.js`)
 
-Registered early in Vite's Connect middleware stack, before any static file serving. For every incoming request:
+Registered early in the server's middleware stack (`revelation/server/app.js`), before any static file serving. For every incoming request:
 
 1. The URL must begin with the `/media-share/` prefix; all others fall through to the next middleware.
 2. The extracted token is validated against the regex `/^[a-f0-9]{48}$/`. Anything that does not match (wrong length, wrong characters, path separators, encoded sequences) returns 404 immediately — no Map lookup, no filesystem access.
@@ -71,7 +71,7 @@ Registered early in Vite's Connect middleware stack, before any static file serv
 | Token guessing | 192-bit random token — brute-force is not feasible. |
 | Symlink escape | `fs.realpathSync()` is called at registration time. The resolved real path is what gets stored, so symlinks cannot be used to bypass access. |
 | Stale access after stop | `revokeMediaToken()` removes the Map entry. The next request for that URL returns 404 before any filesystem I/O is attempted. |
-| Unintended exposure via LAN | The token URL is only served when Vite is already running in `--host` (network) mode, which the user has explicitly enabled. No new network surface is opened. |
+| Unintended exposure via LAN | The token URL is only reachable from other devices when the local server is already running in `--host` (network) mode, which the user has explicitly enabled. No new network surface is opened. |
 | Presentation index visibility | Temp presentations use `alternatives: hidden` in their YAML front matter so they are filtered from the library UI. |
 
 ---
@@ -81,17 +81,17 @@ Registered early in Vite's Connect middleware stack, before any static file serv
 ```
 User picks file
   → plugin.js: fs.realpathSync() validates the path
-  → serverManager.registerMediaToken() generates token, postMessages to Vite
-  → Vite process: token added to the media-share registry
+  → serverManager.registerMediaToken() generates token, postMessages to the server
+  → server process: token added to the media-share registry
   → plugin.js: temp presentation written to presentationsDir/_mediashare_<id>/
   → plugin.js: presentationWindow.openWindow() shows the temp presentation locally
   → Presenter pushes it to peers (Z key in the presentation window); peers load the
     temp presentation, which references /media-share/<token>
-  → Vite middleware: validates token, streams file with Range support
+  → server middleware: validates token, streams file with Range support
 
 User clicks Stop (or app quits)
-  → serverManager.revokeMediaToken() postMessages revocation to Vite
-  → Vite process: token removed from Map — URL returns 404 immediately
+  → serverManager.revokeMediaToken() postMessages revocation to the server
+  → server process: token removed from Map — URL returns 404 immediately
   → plugin.js: temp presentation directory deleted from disk
   → (the plugin sends no peer command itself; the presenter closes/replaces the peer view)
 ```

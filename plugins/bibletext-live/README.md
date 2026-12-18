@@ -70,7 +70,7 @@ verse over Socket.IO to a room scoped to a per-session id minted at server start
 browsers — joins that room and renders what it receives.
 
 > **Note:** Delivery is Socket.IO-only. By default the main process connects to this
-> machine's own server (`/presenter-plugins-socket` on the Vite port); when
+> machine's own server (`/presenter-plugins-socket` on the local server's port); when
 > `useRemotePublicServer` is on it uses the absolute URL in `presenterPluginsPublicServer`
 > instead. There is no separate offline fallback.
 

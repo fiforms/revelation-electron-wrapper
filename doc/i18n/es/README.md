@@ -33,7 +33,7 @@ Si eres desarrollador o prefieres compilar desde código fuente:
 
 Este repositorio es responsable del wrapper de escritorio y la UX de la app. Hace lo siguiente:
 
-* Inicia un servidor local de Vite para servir presentaciones basadas en Reveal.js
+* Ejecuta un servidor web local que sirve presentaciones basadas en Reveal.js
 * Inicia un servidor Reveal.js Remote para control remoto y múltiples pantallas
 * Abre una ventana completa de Electron apuntando al servidor local
 * Proporciona flujos GUI para edición, importación de medios y exportación

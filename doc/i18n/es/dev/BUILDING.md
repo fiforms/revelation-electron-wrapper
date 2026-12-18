@@ -302,7 +302,7 @@ Si ves errores al compilar módulos nativos, asegúrate de tener instaladas las 
 
 ## Estructura del proyecto
 
-- `revelation/` — Submódulo del framework central REVELation (Reveal.js, compilado con Vite)
+- `revelation/` — Submódulo del framework central REVELation (Reveal.js; sus módulos de navegador, el paquete sin conexión y el CSS de los temas se compilan con esbuild y sass)
 - `plugins/` — Módulos de plugins (BibleText, MediaFX, etc.)
 - `WordPress/` — Código fuente del plugin de WordPress
 - `scripts/` — Scripts de compilación y utilidades
