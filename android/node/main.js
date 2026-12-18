@@ -27,6 +27,10 @@
 //   state: ./peer.js state() plus `connected` (instance ids with a live /peer-commands socket)
 //   and `error` when a change failed. Forget and fan-out go straight to peer-server
 //   ({type:'peer-forget-follower', instanceId} / {type:'peer-command', command}).
+// Plugins: the bundle's plugins/ folder (browser halves staged by prepare-node-project.js) is the
+// server's pluginsDir, served at /plugins_<key>/; writePluginsIndex() turns plugins-android.json into
+// the plugins.json pages fetch, with each baseURL under this run's key. (config.pluginsDir is used
+// only if the bundle has no plugins.)
 // Gotchas: nodejs-mobile can start Node only once per process; the app keeps this running for
 // the life of its process. stdout/stderr go to logcat (tag NODEJS-MOBILE).
 'use strict';
@@ -90,6 +94,19 @@ function seedSample() {
   }
 }
 
+function writePluginsIndex() {
+  const bundled = path.join(__dirname, 'plugins');
+  const template = path.join(bundled, 'plugins-android.json');
+  if (!fs.existsSync(template)) return config.pluginsDir;
+  const entries = JSON.parse(fs.readFileSync(template, 'utf8'));
+  const list = {};
+  for (const [name, entry] of Object.entries(entries)) {
+    list[name] = { ...entry, baseURL: `/plugins_${config.key}/${name}` };
+  }
+  fs.writeFileSync(path.join(bundled, 'plugins.json'), JSON.stringify(list, null, 2));
+  return bundled;
+}
+
 async function main() {
   if (config.controlSocket) startControlChannel(config.controlSocket);
   seedSample();
@@ -98,6 +115,7 @@ async function main() {
   fs.mkdirSync(path.join(config.presentationsDir, '_media'), { recursive: true });
   fs.mkdirSync(config.userDataDir, { recursive: true });
   fs.mkdirSync(config.pluginsDir, { recursive: true });
+  const pluginsDir = writePluginsIndex();
 
   const peer = createPeerSettings({ userDataDir: config.userDataDir, defaultName: config.deviceName });
   peer.load();
@@ -115,7 +133,7 @@ async function main() {
       parentPort,
       presentationsDir: config.presentationsDir,
       key: config.key,
-      pluginsDir: config.pluginsDir,
+      pluginsDir,
       userDataDir: config.userDataDir
     });
     console.log(`REVELation server listening on ${listenHost}:${started.port}`);

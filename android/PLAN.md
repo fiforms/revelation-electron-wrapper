@@ -191,6 +191,20 @@ Keep the copies down (CLAUDE.md "Reuse before you write"):
 - **Not done**: no Wi-Fi/wake locks (with the screen off and no presentation open, Android may
   pause the Wi-Fi; followers reconnect when it wakes). HTTPS is off (`httpsEnabled: false`).
 
+## Plugins (as built)
+
+The app ships the browser halves of `credit_ccli`, `highlight` and `mathjax` (`ANDROID_PLUGINS` in
+`android/scripts/prepare-node-project.js`). Each plugin's own `offline.js` export (the hook .revel
+export uses) decides its files; `main.js` writes `plugins.json` at startup with the run's key.
+- **credit_ccli**: the licence number is set from a presentation's long-press menu, **Set Browser
+  CCLI License** (localStorage, shared by all the app's WebViews). Presenter mode's `electronAPI`
+  stand-in passes it on as `pluginConfigs.credit_ccli`, since the plugin ignores localStorage
+  when an electronAPI exists. The CCLI usage log is not recorded on the phone (its recorder is
+  the desktop's main process).
+- **highlight**: the default stylesheet (`github.min.css`) only; no theme setting on the phone.
+- **mathjax**: the full vendored MathJax (about 12 MB unpacked).
+- Plugins needing a main-process half (bibletext, mediafx, ...) are not offered.
+
 ## Risks and open questions
 
 - **Node version.** nodejs-mobile's latest release is still 18.20.4 (checked 2026-12-18). Server

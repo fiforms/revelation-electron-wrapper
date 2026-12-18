@@ -5,16 +5,24 @@
 //                   slide state to followers), and the visible WebView shows the Reveal Remote UI
 //                   (/_remote/ui/?<remoteId>), as if the remote's QR code had been scanned. The
 //                   master's media is muted, so slide videos do not play sound from the phone.
+//                   The master is laid out at a fixed landscape size (MASTER_WIDTH_DP x
+//                   MASTER_HEIGHT_DP), larger than the screen and clipped: at phone width
+//                   (portrait, about 412 CSS px) reveal.js switches to its scroll view (at
+//                   scrollActivationWidth, 435), where left/right become previous/next and
+//                   up/down do nothing, which the remote's arrows would then drive.
 // How the remote id is found: a document-start script in the master (origin-restricted to the local
 // server) wraps localStorage.setItem. reveal.js-remote writes `presentations` with this deck's
 // {remoteId, multiplexId, hash} when the broker's `init` arrives, and the script posts the id through
 // the `RevelationAndroid` message listener (also origin-restricted). Reading localStorage from
 // outside instead could return a stale id from an earlier server run.
 // Peer Push / Peer Close (master mode on, see Peering): a third document-start script gives the master
-// a minimal window.electronAPI (getAppConfig -> {}, sendPeerCommand -> posted to the app), which is
+// a minimal window.electronAPI (getAppConfig, sendPeerCommand -> posted to the app), which is
 // what makes js/presentations.js add those buttons to the remote. The app forwards the command to
 // peer-server's fan-out in Node (Peering.sendCommand); followers rewrite the pushed 127.0.0.1 URL to
 // the address they reach the phone at. Not in show-on-device mode, and not when master mode is off.
+// With an electronAPI present, plugins/credit_ccli stops reading its browser-mode licence numbers
+// (set from the list's "Set Browser CCLI License", kept in localStorage), so getAppConfig hands them
+// over as pluginConfigs.credit_ccli, where it looks in the desktop app.
 // Back: closes the presentation (presenter mode asks first, since that ends it for the remote and
 // any followers).
 package com.revelation.snapshot
@@ -45,6 +53,8 @@ class PresentationActivity : Activity() {
         const val MODE_PRESENTER = "presenter"
 
         private val REMOTE_ID = Regex("^[0-9A-Fa-f-]{8,64}$")
+        private const val MASTER_WIDTH_DP = 1280
+        private const val MASTER_HEIGHT_DP = 720
 
         fun start(context: Context, url: String, mode: String) {
             context.startActivity(
@@ -83,7 +93,13 @@ class PresentationActivity : Activity() {
             (() => {
               if (window.top !== window || window.electronAPI) return;
               window.electronAPI = Object.freeze({
-                getAppConfig: () => Promise.resolve({}),
+                getAppConfig: () => {
+                  const read = (key) => { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } };
+                  return Promise.resolve({ pluginConfigs: { credit_ccli: {
+                    licenseNumber: read('revelation.credit_ccli.browserLicenseNumber'),
+                    streamingLicenseNumber: read('revelation.credit_ccli.browserStreamingLicenseNumber')
+                  } } });
+                },
                 sendPeerCommand: (command) => {
                   RevelationAndroid.postMessage(JSON.stringify({ type: 'peer-command', command }));
                   return Promise.resolve({ success: true });
@@ -121,7 +137,13 @@ class PresentationActivity : Activity() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         master = WebView(this)
         WebViews.configure(master, this)
-        root.addView(master, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val masterSize = if (mode == MODE_PRESENTER) {
+            val density = resources.displayMetrics.density
+            FrameLayout.LayoutParams((MASTER_WIDTH_DP * density).toInt(), (MASTER_HEIGHT_DP * density).toInt())
+        } else {
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        root.addView(master, masterSize)
 
         if (mode == MODE_PRESENTER) {
             installMasterScripts()

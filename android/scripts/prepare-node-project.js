@@ -12,6 +12,11 @@
 //   revelation/node_modules/   production dependencies only, minus BUILD_ONLY_REVELATION_PACKAGES
 //                              (scripts/lib/revelation-runtime.js, shared with the desktop packaging)
 //                              and chokidar (the app runs the server with watch: false)
+//   plugins/                   the browser halves of ANDROID_PLUGINS, staged by each plugin's own
+//                              offline.js export() (the hook .revel export uses, so the file list is
+//                              the plugin's, not a copy here), plus plugins-android.json: their
+//                              plugins.json entries without baseURL; main.js writes plugins.json
+//                              with /plugins_<key>/<name> at startup
 //   sample/                    the README deck from revelation/presentations_*/readme, seeded into
 //                              an empty library on first run (skipped with a warning if missing)
 // nodejs-mobile's Node is built without ICU: no `Intl`, and regexes with Unicode property escapes
@@ -53,6 +58,11 @@ const EXCLUDED_PACKAGES = new Set([...BUILD_ONLY_REVELATION_PACKAGES, 'chokidar'
 const SKIP_FILE = (name) => name.endsWith('.map') || name === '.bin';
 
 // file (relative to the staged revelation/), exact text, replacement.
+// Plugins whose browser half works without Electron (no main-process half needed on the phone).
+// credit_ccli: the licence number comes from its "Set Browser CCLI License" menu (localStorage);
+// its usage log needs the desktop's main process and is not recorded on the phone.
+const ANDROID_PLUGINS = ['credit_ccli', 'highlight', 'mathjax'];
+
 const NO_ICU_PATCHES = [
   // Express 5's router validates route parameter names (`:slug`) with these. The server's names
   // are ASCII, so ASCII identifier classes are equivalent here.
@@ -184,6 +194,35 @@ function stageWrapper() {
   return { modules: files.length, packages: all.length };
 }
 
+async function stagePlugins() {
+  const pluginsRoot = path.join(rootDir, 'plugins');
+  const out = path.join(stageDir, 'plugins');
+  const entries = {};
+  for (const name of ANDROID_PLUGINS) {
+    const pluginDir = path.join(pluginsRoot, name);
+    const hooks = require(path.join(pluginDir, 'offline.js'));
+    const log = (...args) => console.log(`[plugin ${name}]`, ...args);
+    const build = hooks.build || hooks.onBuild;
+    if (build) await build({ pluginName: name, pluginDir, rootDir, pluginsDir: pluginsRoot, revelationDir, log });
+    const result = await (hooks.export || hooks.onExport)({ pluginName: name, plugin: {}, pluginDir, pluginConfig: {} });
+    if (result?.headTags?.length || result?.bodyTags?.length) {
+      throw new Error(`plugin ${name}: offline export adds page tags, which the app does not support`);
+    }
+    const { baseURL, ...entry } = result.pluginListEntry; // baseURL is set at runtime (needs the key)
+    entries[name] = entry;
+    for (const item of result.copy || []) {
+      const to = String(item.to || '').replace(/\\/g, '/');
+      if (!to.startsWith(`plugins/${name}/`) || to.split('/').includes('..')) {
+        throw new Error(`plugin ${name}: unexpected copy destination ${to}`);
+      }
+      copy(path.join(pluginDir, item.from), path.join(stageDir, to));
+    }
+  }
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'plugins-android.json'), JSON.stringify(entries, null, 2));
+  return Object.keys(entries).length;
+}
+
 function stageSample() {
   const folder = fs.readdirSync(revelationDir).find((name) => name.startsWith('presentations_'));
   const readme = folder && path.join(revelationDir, folder, 'readme');
@@ -252,6 +291,7 @@ async function main() {
   }
   const packageCount = stageRevelation();
   const wrapper = stageWrapper();
+  const pluginCount = await stagePlugins();
   stageSample();
   checkSelfContained();
 
@@ -260,7 +300,7 @@ async function main() {
   const hash = crypto.createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex');
   fs.writeFileSync(`${zipPath}.sha256`, `${hash}\n`);
   const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
-  console.log(`nodejs-project: ${packageCount} revelation packages, ${wrapper.modules} wrapper modules + ${wrapper.packages} packages, ${mb(dirSize(stageDir))} staged, ${mb(fs.statSync(zipPath).size)} zipped -> ${path.relative(rootDir, zipPath)}`);
+  console.log(`nodejs-project: ${packageCount} revelation packages, ${wrapper.modules} wrapper modules + ${wrapper.packages} packages, ${pluginCount} plugins, ${mb(dirSize(stageDir))} staged, ${mb(fs.statSync(zipPath).size)} zipped -> ${path.relative(rootDir, zipPath)}`);
 }
 
 main().catch((err) => {
