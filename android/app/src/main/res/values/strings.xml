@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">REVELation</string>
+    <string name="starting">Starting REVELation…</string>
+    <string name="start_failed">The presentation server did not start. Please close the app and try again.</string>
+    <string name="open_presentation">Open presentation</string>
+    <string name="mode_show">Show on device</string>
+    <string name="mode_presenter">Presenter mode</string>
+    <string name="end_presentation">End this presentation? The remote and any peers following it will stop.</string>
+    <string name="end">End</string>
+    <string name="webview_too_old">Presenter mode needs a newer Android System WebView. Please update it from the Play Store.</string>
+    <string name="connecting_remote_html"><![CDATA[<body style="background:#000;color:#fff;font:18px sans-serif;display:flex;align-items:center;justify-content:center;height:90vh">Starting presentation…</body>]]></string>
+    <string name="add_presentations">Add or remove presentations</string>
+    <string name="import_file">Import file (.revel / .zip)…</string>
+    <string name="import_url">Import from URL…</string>
+    <string name="import_url_help">The address of a presentation on the web or on a computer running REVELation in network mode (it must have a manifest.json). Media it uses is added to your library.</string>
+    <string name="import_action">Import</string>
+    <string name="scan_qr">Scan QR code…</string>
+    <string name="scan_failed">The QR scanner could not start: %1$s</string>
+    <string name="scan_not_a_link">That QR code is not a web address:\n\n%1$s</string>
+    <string name="scan_remote_code">That is the remote-control code (R). On the computer, press A to show the presentation\'s share code, and scan that.</string>
+    <string name="delete_presentation">Delete a presentation…</string>
+    <string name="delete_confirm">Delete “%1$s” from this phone? This cannot be undone.</string>
+    <string name="delete">Delete</string>
+    <string name="importing">Importing…</string>
+    <string name="downloading">Downloading presentation…</string>
+    <string name="deleting">Deleting…</string>
+    <string name="no_presentations">There are no presentations to delete.</string>
+    <string name="read_failed">Could not read the file: %1$s</string>
+    <string name="server_unavailable">The presentation server is not reachable. Please restart the app.</string>
+    <string name="failed">Something went wrong</string>
+    <!-- Peering (master mode) -->
+    <string name="peering_menu">Peering (master mode)…</string>
+    <string name="peering">Peering</string>
+    <string name="close">Close</string>
+    <string name="peer_master_mode">Master mode</string>
+    <string name="peer_explain">Lets computers running REVELation on this Wi-Fi pair with this phone. Then Peer Push and Peer Close in presenter mode open and close your presentation on them.\n\nOn the computer: enable peering in Settings, find this phone in its peer list, and enter the PIN below.</string>
+    <string name="peer_name">This phone appears as: %1$s</string>
+    <string name="peer_rename">Rename…</string>
+    <string name="peer_pin">Pairing PIN</string>
+    <string name="peer_new_pin">New PIN</string>
+    <string name="peer_new_pin_confirm">Make a new PIN? Computers already paired stay paired; only new pairings need the new PIN.</string>
+    <string name="peer_address">Address (to pair by IP): %1$s</string>
+    <string name="peer_followers">Paired computers</string>
+    <string name="peer_no_followers">None yet.</string>
+    <string name="peer_follower_connected">● %1$s (connected)</string>
+    <string name="peer_follower_offline">○ %1$s</string>
+    <string name="peer_forget">Forget</string>
+    <string name="peer_forget_confirm">Forget %1$s? It will have to pair again with the PIN.</string>
+    <string name="peer_failed">Peering: %1$s</string>
+    <string name="peer_sent_none">Sent, but no paired computer is connected.</string>
+    <plurals name="peer_sent">
+        <item quantity="one">Sent to %1$d computer.</item>
+        <item quantity="other">Sent to %1$d computers.</item>
+    </plurals>
+    <string name="peer_channel">Peering</string>
+    <string name="peer_notification_title">Master mode on: %1$s</string>
+    <string name="peer_notification_text">Pairing PIN %1$s</string>
+</resources>

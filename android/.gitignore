@@ -1,0 +1,11 @@
+# Build output and downloaded / generated inputs (see android/PLAN.md "Dev environment")
+.gradle/
+build/
+app/build/
+app/.cxx/
+app/libnode/
+app/src/main/assets/nodejs-project.zip
+app/src/main/assets/nodejs-project.zip.sha256
+local.properties
+*.keystore
+*.jks

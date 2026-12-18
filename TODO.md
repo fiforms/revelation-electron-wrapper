@@ -38,6 +38,28 @@ Other follow-ups raised by the audit:
 
 ---
 
+## Android app (player + peer master)
+
+In progress: a side-loadable APK that presents, imports zip/`.revel`/URL/QR
+presentations and pushes them to peers, by running `revelation/server` in nodejs-mobile
+behind a WebView. Plan, phases, risks and dev-environment setup:
+**[android/PLAN.md](android/PLAN.md)**.
+
+## Desktop: import media with URL imports
+
+The desktop's "Import from URL" (`lib/importPresentation.js` → `importCore.downloadUrlPresentation`)
+copies the presentation folder but adds nothing to the media library: bundled
+`_resources/_media` stays inside the presentation and front-matter media the library lacks is
+not fetched. The Android app already does both with `importCore.importUrlMedia` (move
+`_resources/_media` into the library; fetch missing media, sidecar, thumbnail and large variant
+from the source's own `../_media/` without asking; other addresses only after a confirm). Call it
+from the desktop's URL import too, with `desktopMediaHooks` (dialog confirm, `downloadToTemp`,
+ffmpeg thumbnails for media whose source has no thumbnail). Check it does not disturb
+wordpress_publish's sync, which also downloads by URL. Note: a desktop presentation never saved
+in the builder may have no `manifest.json`, so URL import of it fails until it is saved once.
+
+---
+
 ## Bible Text: LEB through the Biblia API
 
 The Lexham English Bible has no live official bulk download: `lexhamenglishbible.com/download/LEB.xml` is gone and
