@@ -111,18 +111,21 @@ are connect-style middleware and socket brokers; `vite.plugins.js` only assemble
    replace the five `import.meta.hot` listeners. Not Server-Sent Events: each open stream holds one of Chromium's six
    HTTP/1.1 connections per origin, shared by all the app's windows. `plugins/mediafx/media-picker.html` carries its
    own import map (it is served raw from the plugins folder; its old listener never fired).
-5. **Switch the wrapper** (next): `lib/serverManager.js` forks `revelation/server/main.js` instead of
-   `node_modules/vite/bin/vite.js`; `lib/appResources.js` probes that path in the userData mirror to decide when to
-   re-sync it, so swap the probe too; `waitForServer` keeps requiring `text/html` from `/`.
-   The port is now strict (exit on EADDRINUSE) instead of Vite's silent move to the next port. Rename the log
-   prefixes/service name. Keep `npm run dev:vite` in the submodule for one release, then drop Vite.
+5. **Switch the wrapper** (done 2026-12-17): `lib/serverManager.js` forks `revelation/server/main.js`;
+   `lib/appResources.js` re-syncs the userData mirror when it lacks `server/main.js` or `dist/vendor/importmap.json`;
+   the Settings label is "Server Port"; logs say `[SERVER]`. Internal names (`viteProc`, `requestVite`,
+   `onViteMessage`, config key `viteServerPort`) are unchanged: renaming them is churn across ~40 call sites and the
+   config file, so do it separately if at all. Tests: `tests/serverLaunch.test.js` (fork, arguments, readiness, the
+   CLI as a process, strict port) and `tests/pageModuleGraph.test.js` (raw-served pages must not reach bare imports).
+   **Needs a manual run of the app** (not testable here): main window, presentation + speaker view, handout,
+   builder preview live reload, media library and picker, a LAN follower reloading on edit, HTTPS mode, export.
 6. **Ship less:** remove `vite` (and `vite.config.js`, `vite.plugins.js`, `tests/helpers/server.cjs`'s Vite half).
    Vite is a runtime dependency today, so it and rolldown ship (build-only packages are already pruned by
    `scripts/prepackage.js`). This matters twice: `lib/appResources.js` mirrors all of `revelation/`, node_modules
    included, into the user's profile.
 7. **Docs:** `revelation/doc/SECURITY.md` endpoint table (drop the `/@fs`, `/node_modules` rows; add
-   `/server-events-socket`), `revelation/doc/ARCHITECTURE.md`, `doc/dev/ARCHITECTURE.md`, `AGENTS.md`/`CLAUDE.md`
-   "server model" line (now four Socket.IO paths), setting names (`viteServerPort` can stay as a config key). The
+   `/server-events-socket`), `revelation/doc/ARCHITECTURE.md`, `doc/dev/ARCHITECTURE.md` (`AGENTS.md` and
+   `CLAUDE.md` updated with step 5), setting names (`viteServerPort` can stay as a config key). The
    WordPress runtime copy of the page scripts (`WordPress/.../assets/runtime/js`) needs checking for the old
    `import.meta.hot` code when it is next synced.
 

@@ -73,7 +73,7 @@
     "Visible on your local network when Networking is set to network mode.": "Visible en su red local cuando Redes está en modo de red.",
     "Save Settings": "Guardar Configuraciones",
     "Plugin Manager": "Administrador de Complementos",
-    "Vite Server Port": "Puerto del Servidor Vite",
+    "Server Port": "Puerto del Servidor",
     "Local API Server": "Servidor API Local",
     "Enable Local API Server": "Habilitar Servidor API Local",
     "API Server Port": "Puerto del Servidor API",

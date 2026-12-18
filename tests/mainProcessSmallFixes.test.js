@@ -279,3 +279,32 @@ test('pluginDirector: clearPluginRequireCache drops only modules inside the plug
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('builder save: an unchanged re-save is announced to the server; a real change is left to its file watcher', async () => {
+  const { presentationBuilderWindow: builder } = require('../lib/presentationBuilderWindow');
+  const { serverManager } = require('../lib/serverManager');
+  const presentationsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'revelation-save-'));
+  fs.mkdirSync(path.join(presentationsDir, 'sermon'));
+  const handlers = {};
+  builder.register({ handle: (name, fn) => { handlers[name] = fn; }, on() {} },
+    { config: { presentationsDir }, log() {}, error() {} });
+  const announced = [];
+  const original = serverManager.announcePresentationSaved;
+  serverManager.announcePresentationSaved = (slug, mdFile) => announced.push({ slug, mdFile });
+  try {
+    const save = (content, extra = {}) => handlers['save-presentation-markdown'](
+      {}, { slug: 'sermon', mdFile: 'presentation.md', content, ...extra });
+    await save('---\ntitle: A\n---\n\n# One\n');
+    assert.deepStrictEqual(announced, [], 'a new file is a change');
+    await save('---\ntitle: A\n---\n\n# One\n');
+    assert.deepStrictEqual(announced, [{ slug: 'sermon', mdFile: 'presentation.md' }], 'same content: announced');
+    await save('---\ntitle: A\n---\n\n# Two\n');
+    assert.strictEqual(announced.length, 1, 'changed content: the watcher reports it');
+    await save('---\ntitle: A\n---\n\n# Two\n', { targetFile: '__builder_temp.md' });
+    await save('---\ntitle: A\n---\n\n# Two\n', { targetFile: '__builder_temp.md' });
+    assert.strictEqual(announced.length, 1, 'preview temp writes are never announced');
+  } finally {
+    serverManager.announcePresentationSaved = original;
+    fs.rmSync(presentationsDir, { recursive: true, force: true });
+  }
+});

@@ -33,7 +33,7 @@ revelation-electron-wrapper/
 ├── lib/                         # Main-process modules (60 files) — see doc/dev/ARCHITECTURE.md §4
 ├── http_admin/                  # Admin pages served at /admin/ (builder, settings, create, export, import…)
 ├── plugins/                     # Bundled plugins (35) + generated plugins.json
-├── revelation/                  # Git submodule: REVELation framework (Vite server, compiler, Reveal.js, themes)
+├── revelation/                  # Git submodule: REVELation framework (local server, compiler, Reveal.js, themes)
 ├── WordPress/                   # WordPress plugin source (PHP); build output is gitignored
 ├── scripts/                     # Install, build, packaging, asset-fetch scripts
 ├── gnome-extension/, kwin-script/  # Wayland window-placement helpers
@@ -53,10 +53,10 @@ revelation-electron-wrapper/
 |-------|-----------|
 | Desktop shell | Electron 44.x (needs Node 22.12+ to build) |
 | Presentation engine | Reveal.js 6.x (inside submodule) |
-| Framework build / dev server | Vite (inside submodule) |
+| Framework build | esbuild (`build:vendor`, `build:offline`) and sass (`build:theme`), inside the submodule; Vite is still installed for `npm run dev:vite` until it is removed |
 | Markdown / front matter | Marked + js-yaml (compiler in `revelation/js/compiler/`) |
 | Real-time sync | Socket.IO (three servers on three paths) |
-| HTTP serving | Vite middleware (`revelation/vite.plugins.js`); Node `http` for the control API |
+| HTTP serving | `revelation/server/main.js` (Node `http`/`https` + express) hosting the stack in `revelation/server/app.js`; Node `http` for the control API |
 | Media processing | fluent-ffmpeg; ffmpeg located by `lib/ffmpegResolver.js` (bundled on mac/win, system elsewhere) |
 | Document handling | cheerio (SVG sanitizing), archiver + unzipper (+ jszip in `exportWindow.js`), pptxgenjs, csv-parse, xml2js, ical.js |
 | Peer discovery | bonjour-service (mDNS) |
@@ -75,7 +75,7 @@ Full per-file map: [doc/dev/ARCHITECTURE.md](doc/dev/ARCHITECTURE.md) §4. The o
 | `lib/appContext.js`, `lib/mainWindow.js`, `lib/firstRunWizard.js` | `AppContext` + zoom helpers; main window, app menu, always-open screens; first-run setup window and its IPC (Bible downloads: `lib/firstRunBibles.js`, code in `plugins/bibletext/bibleDownloader.js`) |
 | `lib/downloadablePlugins.json` | **Per-release data:** catalog of downloadable plugins (ids, URLs + SHA-256 hashes); loader `lib/downloadablePlugins.js`, installer `lib/downloadablePluginInstaller.js` |
 | `lib/configManager.js` | Config + profiles under `app.getPath('userData')`; migrations; key and RSA keypair generation; `defaultPlugins` |
-| `lib/serverManager.js` | Starts/stops the Vite `utilityProcess`; ports, LAN-IP watcher, media tokens; writes `revelation/reveal-remote.js` |
+| `lib/serverManager.js` | Starts/stops the server `utilityProcess` (`revelation/server/main.js`); ports, LAN-IP watcher, media tokens; writes `revelation/reveal-remote.js` |
 | `lib/pluginDirector.js` | Plugin discovery/registration, ZIP install, `plugins.json`, `plugin-trigger` IPC |
 | `lib/presentationWindow.js` | Fullscreen presentation viewer, notes window, additional screens, URL-publish file, Wayland placement |
 | `lib/presentationBuilderWindow.js` | The builder window and its markdown/variant file IPC (the editor UI is `http_admin/builder/`) |
@@ -107,12 +107,12 @@ Full per-file map: [doc/dev/ARCHITECTURE.md](doc/dev/ARCHITECTURE.md) §4. The o
 
 Two HTTP servers run inside the app, plus Socket.IO servers hosted by the first:
 
-1. **Vite server** (`viteServerPort`, default **8000**) — a `utilityProcess` started by `serverManager.js`. Serves admin pages, presentations, plugin files, thumbnails, `index.json`, `/peer/*`. Bound to `localhost` or the LAN per `mode` (`localhost` | `network`). Three Socket.IO servers share it, each on its own `path`: `/socket.io` (Reveal Remote broker, network mode only), `/peer-commands` (RSA-authenticated master→follower), `/presenter-plugins-socket` (collaboration plugins). Each is started by its own function in `vite.plugins.js` / `peer-server.js`; keep the paths distinct.
+1. **Local server** (`viteServerPort`, default **8000**; the key name is historical) — `revelation/server/main.js` in a `utilityProcess` started by `serverManager.js`. Serves admin pages, presentations, plugin files, thumbnails, `index.json`, `/peer/*`. Bound to `localhost` or the LAN per `mode` (`localhost` | `network`). Four Socket.IO servers share it, each on its own `path`: `/socket.io` (Reveal Remote broker, network mode only), `/peer-commands` (RSA-authenticated master→follower), `/presenter-plugins-socket` (collaboration plugins), `/server-events-socket` (live-reload notices to pages, same-origin only). Each is attached by `revelation/server/app.js`; keep the paths distinct.
 2. **Control API** (`apiServerPort`, default **8900**) — `lib/apiServer.js`, in the main process, `127.0.0.1` only, **enabled by default**. See [doc/API_REFERENCE.md](doc/API_REFERENCE.md).
 
-There is **no separate Reveal Remote server process** — the broker is embedded in the Vite server. Don't re-introduce one.
+There is **no separate Reveal Remote server process** — the broker is embedded in the local server. Don't re-introduce one.
 
-The same Vite code can run standalone as a **public socket relay** with `REVELATION_PUBLIC_SERVER=1` (`npm run relay` in `revelation/`): only `/socket.io` and `/presenter-plugins-socket` plus the static remote UI — no presentations, plugins, thumbnails, admin or peer endpoints. See [doc/dev/PUBLIC_RELAY.md](doc/dev/PUBLIC_RELAY.md). Never expose the normal mode to the internet, proxied or otherwise.
+The same server can run standalone as a **public socket relay** with `REVELATION_PUBLIC_SERVER=1` (`npm run relay` in `revelation/`): only `/socket.io` and `/presenter-plugins-socket` plus the static remote UI — no presentations, plugins, thumbnails, admin or peer endpoints. See [doc/dev/PUBLIC_RELAY.md](doc/dev/PUBLIC_RELAY.md). Never expose the normal mode to the internet, proxied or otherwise.
 
 ---
 
@@ -127,7 +127,7 @@ Notable config keys:
 | Key | Purpose |
 |-----|---------|
 | `mode` | `localhost` or `network` server binding |
-| `viteServerPort` | Vite server port (default 8000) |
+| `viteServerPort` | Local server port (default 8000; historical key name) |
 | `apiServerEnabled`, `apiServerPort` | Control API (default on, 8900) |
 | `plugins[]` | Enabled plugin names |
 | `pluginConfigs` | Per-plugin config objects |
@@ -173,7 +173,7 @@ Docs live under `doc/` (wrapper) and `revelation/doc/` (framework). Spanish tran
 | File | Contents |
 |------|---------|
 | [revelation/doc/REFERENCE.md](revelation/doc/REFERENCE.md) | Top-level index for framework docs |
-| [revelation/doc/ARCHITECTURE.md](revelation/doc/ARCHITECTURE.md) | Request flow, compiler pipeline, plugin loader, Vite middleware, socket servers, env vars, offline bundle, themes, tests |
+| [revelation/doc/ARCHITECTURE.md](revelation/doc/ARCHITECTURE.md) | Request flow, compiler pipeline, plugin loader, server middleware, socket servers, env vars, offline bundle, themes, tests |
 | [revelation/doc/AUTHORING_REFERENCE.md](revelation/doc/AUTHORING_REFERENCE.md) | Extended Markdown syntax, macros, media aliases |
 | [revelation/doc/METADATA_REFERENCE.md](revelation/doc/METADATA_REFERENCE.md) | YAML frontmatter schema |
 | [revelation/doc/SECURITY.md](revelation/doc/SECURITY.md) | Security model: trust tiers, secrets, endpoint map, collaboration carve-out |
@@ -250,7 +250,7 @@ Several admin screens (`create.js`, import, the PDF import window `http_admin/me
 
 **Architecture rules**
 
-- **Server model:** one Vite process (port 8000) hosting three Socket.IO servers on distinct paths, plus the control API on 8900. Don't add a separate remote-broker process and keep the socket paths distinct.
+- **Server model:** one server process (`revelation/server/main.js`, port 8000) hosting four Socket.IO servers on distinct paths, plus the control API on 8900. Don't add a separate remote-broker process and keep the socket paths distinct.
 - **`reveal-remote.js` is generated at runtime** by `lib/serverManager.js` (`writeRevealRemoteJSFile`) and is gitignored. `revelation/reveal-remote.js.default` and `revelation/scripts/copy-remote.js` are legacy — don't rely on them. In localhost mode it sets `window.revealRemoteServer = null` (remote disabled); in network mode it points at the Vite server port; it also carries `presenterPluginsPublicServer` and `presenterLiveRoomId`.
 - **ffmpeg:** resolve it through `lib/ffmpegResolver.js` (`getActiveFfmpegPath`); never assume a system install. Media probing uses `ffmpeg -i` stderr parsing — ffprobe is not used or bundled.
 - **Plugins** never register `ipcMain` handlers; they use `api{}` / `presentationApi{}`. Plugin first-run enablement is `defaultPlugins` in `configManager.js`.

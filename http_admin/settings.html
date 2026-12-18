@@ -895,7 +895,7 @@
         <div class="form-group">
           <label for="httpsEnabled" data-translate>Enable HTTPS (experimental)</label>
           <input id="httpsEnabled" type="checkbox" />
-          <small data-translate>Use HTTPS for the Vite dev server. Requires OpenSSL and allows peers to connect securely over the LAN.</small>
+          <small data-translate>Use HTTPS for the local server. Requires OpenSSL and allows peers to connect securely over the LAN.</small>
           <div id="httpsSelfSignedWarning" class="warning-banner hidden" style="margin-top:0.75rem;">
             <strong>⚠️ Self-Signed Certificate</strong><br>
             HTTPS mode uses a self-signed certificate, which adds minimal real security but enables plugins that require secure contexts (such as WebRTC).
@@ -931,7 +931,7 @@
           <small data-translate>Used to namespace the local presentation server URL. Reset if unauthorized access is suspected.</small>
         </div>
         <div class="form-group">
-          <label for="viteServerPort" data-translate>Vite Server Port</label>
+          <label for="viteServerPort" data-translate>Server Port</label>
           <input type="number" id="viteServerPort" />
         </div>
         <fieldset>

@@ -26,7 +26,7 @@ import { extractFrontMatter, parseSlides, createEmptySlide, getNoteSeparatorFrom
 import { updatePreview } from './preview.js';
 import { selectSlide, applyCurrentColumnMarkdown } from './slides.js';
 import { getFullMarkdown } from './document.js';
-import { resetHistory, markHistorySaved, recordHistoryChange } from './history.js';
+import { resetHistory, markHistorySaved, recordHistoryChange, flushEditors } from './history.js';
 import { isReadOnlyPresentation, armReadOnlyGuard } from './readonly.js';
 
 // --- Save ---
@@ -39,6 +39,9 @@ async function savePresentation({ skipGuards = false } = {}) {
     setStatus(tr('Save unavailable outside of Electron.'));
     return false;
   }
+  // The rich editor writes keystrokes back one frame late: sync it first, or a quick Ctrl+S
+  // saves the text minus the last edit and the late sync then marks the builder dirty again.
+  flushEditors();
   applyCurrentColumnMarkdown();
   const content = getFullMarkdown();
   if (!skipGuards && typeof window.__revelationBuilderHostInternalRunSaveGuards === 'function') {

@@ -474,6 +474,7 @@ function setupHistory() {
 
 export {
   setupHistory,
+  flushEditors,
   resetHistory,
   markHistorySaved,
   recordHistoryChange,
