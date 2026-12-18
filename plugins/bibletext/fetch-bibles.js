@@ -1,10 +1,11 @@
 // plugins/bibletext/fetch-bibles.js  (developer/build CLI, not loaded by the app)
-// Downloads the Bible modules listed in https://www.pastordaniel.net/bigmedia/bibles/manifest.json into ./bibles/,
-// verifying sha256 against the manifest. Run by scripts/fetch-blobs.js (npm install) so a dev checkout has every
-// translation; a release build bundles only the KJV (scripts/prepackage.js) and users download the rest from the app
-// (bibleDownloader.js, which this script shares its download code with). Network access happens only when this script
-// is run by hand or from a build script (the recommended eBible Bibles are fetched too, so a dev checkout has them all). The bundled KJV is not in the manifest: it is eBible.org's USFM zip, fetched
-// here once (KJV.usfm.zip + KJV.info.json) and refreshed with --refresh. A failure is a warning, never an error: the build goes on without Bibles.
+// Fetches the bundled KJV into ./bibles/. Run by scripts/fetch-blobs.js (npm install), so a checkout has only the KJV,
+// like a release build (scripts/prepackage.js BUNDLED_BIBLES); users download the rest from the app (first-run setup
+// and the Bible Downloads page, bibleDownloader.js, which this script shares its download code with).
+// The KJV is eBible.org's USFM zip, fetched once (KJV.usfm.zip + KJV.info.json) and refreshed with --refresh.
+// --all also downloads every module in https://www.pastordaniel.net/bigmedia/bibles/manifest.json (sha256-verified)
+// and the recommended eBible Bibles:  node plugins/bibletext/fetch-bibles.js --all
+// A failure is a warning, never an error: the install or build goes on without Bibles.
 const path = require('path');
 const fs = require('fs');
 const { installCollection, installKjv } = require('./bibleDownloader');
@@ -21,6 +22,11 @@ const { installCollection, installKjv } = require('./bibleDownloader');
     }
   } catch (e) {
     console.warn('⚠️ Could not fetch the KJV:', e.message);
+  }
+
+  if (!process.argv.includes('--all')) {
+    console.log('ℹ️ Other translations: download them in the app, or run node plugins/bibletext/fetch-bibles.js --all');
+    return;
   }
 
   console.log('📥 Fetching Bible manifest…');

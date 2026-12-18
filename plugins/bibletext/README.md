@@ -67,7 +67,7 @@ A release build bundles only the King James Version (eBible.org's 1769 text with
 
 - **First-run setup:** the *Bible Translations* step lists language groups as checkboxes with a **Download Selected Bibles** button, plus a **Download NET Bible** button.
 - **Any time:** the **Bible Downloads** button at the top right of the Bible Text reader opens the downloads page.
-- **Developers:** `npm run fetch-blobs` fetches the KJV and every recommended Bible into this plugin's `bibles/` folder.
+- **Developers:** `npm install` (or `npm run fetch-blobs`) fetches only the KJV into this plugin's `bibles/` folder. `node plugins/bibletext/fetch-bibles.js --all` also fetches every manifest module and recommended Bible.
 
 **Bible Library** (the first card on the downloads page) is every Bible [eBible.org](https://ebible.org) lets us offer: about 1,300 translations in over a thousand languages. Each Bible goes straight from eBible.org to your disk, one click at a time, and the original USFM is kept, so the app can re-read it when it learns to use more of it (Strong's numbers, paragraphs, poetry). A Bible that eBible has updated shows **Update**. Only Bibles eBible marks as redistributable are listed, and each one's copyright is kept in its "Copyright" information in the reader.
 

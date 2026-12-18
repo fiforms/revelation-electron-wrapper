@@ -95,7 +95,7 @@ Esto completará la instalación sin descargar ningún recurso remoto (ni los re
 
 Si omitiste las descargas y quieres obtenerlas después:
 
-- `npm run fetch-blobs` — Descarga Biblias, ffmpeg (solo macOS/Windows), effectgenerator, miniaturas de temas, oldcss, la galería de mediafx y las bibliotecas PHP de WordPress (la misma lista que ejecuta `npm install`)
+- `npm run fetch-blobs` — Descarga la Biblia KJV (las demás: `node plugins/bibletext/fetch-bibles.js --all`), ffmpeg (solo macOS/Windows), effectgenerator, miniaturas de temas, oldcss, la galería de mediafx y las bibliotecas PHP de WordPress (la misma lista que ejecuta `npm install`)
 
 Si alguna descarga específica falla, el proceso continúa con las demás (no son críticas para el desarrollo).
 

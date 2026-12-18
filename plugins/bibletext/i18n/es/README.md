@@ -67,7 +67,7 @@ Una versión de lanzamiento incluye solo la Versión Rey Jacobo (King James), co
 
 - **Configuración inicial:** el paso *Traducciones Bíblicas* muestra grupos de idiomas como casillas con un botón **Descargar las Biblias Seleccionadas**, además de un botón **Descargar la Biblia NET**.
 - **En cualquier momento:** el botón **Descargas de Biblias**, arriba a la derecha del lector de Texto Bíblico, abre la página de descargas.
-- **Desarrolladores:** `npm run fetch-blobs` descarga la KJV y todas las Biblias recomendadas en la carpeta `bibles/` de este plugin.
+- **Desarrolladores:** `npm install` (o `npm run fetch-blobs`) descarga solo la KJV en la carpeta `bibles/` de este plugin. `node plugins/bibletext/fetch-bibles.js --all` también descarga todos los módulos del manifiesto y las Biblias recomendadas.
 
 **Biblioteca de Biblias** (la primera tarjeta de la página de descargas) son todas las Biblias que [eBible.org](https://ebible.org) nos permite ofrecer: unas 1.300 traducciones en más de mil idiomas. Cada Biblia va directamente de eBible.org a tu disco, una por clic, y se conserva el USFM original, de modo que la app pueda volver a leerlo cuando aprenda a aprovechar más de él (números Strong, párrafos, poesía). Una Biblia que eBible haya actualizado muestra **Actualizar**. Solo se listan las Biblias que eBible marca como redistribuibles, y los derechos de autor de cada una se conservan en su información de "Derechos de autor" del lector.
 

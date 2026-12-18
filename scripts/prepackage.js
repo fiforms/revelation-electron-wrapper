@@ -72,7 +72,7 @@ function removePresentationDirs() {
 
 // The release build bundles only the Bibles named here (file name without extension); every other module is
 // stashed. Users download the rest from the app: the first-run setup and the Bible Downloads page
-// (plugins/bibletext/bibleDownloader.js). Dev checkouts keep everything (npm run fetch-blobs).
+// (plugins/bibletext/bibleDownloader.js). npm install fetches only the KJV too (fetch-bibles.js; --all for the rest).
 const BUNDLED_BIBLES = ['KJV'];
 
 // Of the bundled Bibles, ships only the source: a Zefania .xml, or a .usfm.zip with its .info.json. The caches the plugin
