@@ -57,11 +57,10 @@ throw is already handled everywhere by `lib/yamlParse.js` `parseYamlOrEmpty` (an
 | `lib/createPresentation.js` ~L136, `presentationBuilderWindow.js` ~L70/154, `exportPresentation.js` ~L132 (CRLF-aware), `importPresentation.js` ~L863 (LF-only), `openedPresentation.js` ~L70, `mediaUsageScanner.js` ~L40 (loose), `mediaLibrary.js` ~L640, `docsPresentationBuilder.js` ~L279 | various |
 
 **Related duplication that should move with it:**
-- Note-separator version gating — **done**: one ESM implementation in `revelation/js/compiler/compiler-utils.js` (`isNewNoteVersion`, `isLegacyNoteVersion`, `normalizeNoteSeparators`, `parseSemverTuple`, `compareVersionTuples`, `NOTE_VERSION_BREAKPOINT`), used by the compiler and `http_admin/builder/markdown.js`; one CommonJS twin `lib/versionUtil.js`, used by `createPresentation`, `presentationBuilderWindow` and `exportPresentation`. `tests/versionUtil.test.js` cross-checks the twins.
+- Note-separator version gating — **done**: one ESM implementation in `revelation/js/compiler/compiler-utils.js` (`isNewNoteVersion`, `isLegacyNoteVersion`, `normalizeNoteSeparators`, `parseSemverTuple`, `compareVersionTuples`, `NOTE_VERSION_BREAKPOINT`), used by the compiler and `http_admin/builder/markdown.js`; one CommonJS twin `lib/versionUtil.js`, used by `createPresentation` and `presentationBuilderWindow`. `tests/versionUtil.test.js` cross-checks the twins.
 - Slide/column segmentation: `builder/markdown.js` (`splitByMarkerLines`, `parseSlide`) duplicates `revelation/js/compiler/presentation-segments.js` (`splitSlides`, `splitSlideContentAndNotes`). Plugins richbuilder/slidesorter do *not* re-split (they use the host's `stacks`). `mdvalidate/plugin.js` has a *third* independent separator and code-fence scanner (own `~~~` handling, `imports` merge).
 - Slide joiner literal `'\n\n---\n\n'` hard-coded in `markdown.js`, `slides.js` ×2, plus a magic `before.length + 7` and `SMART_PASTE_SLIDE_BREAK`.
 - `imports:` merging and `alternatives:` handling: `presentation-bootstrap.js` ~L254–290 vs `handout.js` ~L205–235 (verbatim copy, including the dynamic `import('js-yaml')`).
-- The CSS snapshot table: `lib/exportPresentation.js` ~L13 mirrors `CSS_VERSION_SNAPSHOTS` in `compiler-utils.js` ("keep both in sync").
 - "Syncable path"/hidden-path rules in three places: `presentationManifest.shouldIncludeInManifest`, `revelFormat.hasHiddenSegment` + `planRevelContents` (hard-codes `'manifest.json'`/`'__builder_temp.md'` although `presentationManifest` has the constants), `presentationSyncPlan.isSyncablePath` (own `MANIFEST_FILENAME`).
 
 **Suggest:** one pure module with `parseFrontMatter(text) → {data, body, malformed}` using
@@ -101,7 +100,6 @@ in the builder on top. Export the manifest/hidden-path constants from one place.
 | `plugins/widgets/endpoint-server.js httpsGet` | SSRF-hardened (keep this property) |
 | `plugins/bibletext/plugin.js` (`fetchESVPassage`, `fetchPassage`, `get-translations`) | done: use `lib/httpUtil.fetchJson` |
 | `plugins/adventisthymns/service.js`, `hymnary/plugin.js` | `fetch`; adventisthymns now has a 30 s timeout, `hymnary` still has none / no `ok` check |
-| `revelation/scripts/fetch-oldcss.js` | own download code (the other build scripts now share `scripts/lib/download.js`) |
 | `plugins/bibletext/fetch-bibles.js` | done: calls `bibleDownloader.installCollection` (which uses `lib/httpUtil`) |
 
 **Status:** `lib/httpUtil.js` exists (`downloadToFile`, `fetchBuffer`: streaming, 8 GiB per-file cap, idle timeout, redirect limit, exclusive create). `importPresentation` and `mediaLibrary.downloadToTemp` use it. The rows below marked for `importPresentation.fetchBinary` and `downloadToTemp` are done; the plugin and script copies remain. Original suggestion: `lib/httpUtil.js` — `fetchBuffer`, `fetchJson`, `downloadToFile` with redirects, timeout,
@@ -222,7 +220,6 @@ Thumbnail generation exists in four forms — the server's `/thumbs_<key>` ffmpe
 
 - **Theme SCSS:** 16 of 17 slideshow themes repeat the same ~15-line `#fixed-overlay-wrapper` / `#fixed-tint-wrapper` / `.info-head,.info-body` block (only 3 colours differ) and the same header. Extract a mixin in `custom/layouts.scss` taking `($overlay-bg, $overlay-fg, $tint, $info-bg)`; it would also fix the invalid `zIndex:`/`pointerEvents:`/`rgba(…266…)` (R3).
 - **WordPress runtime copies:** `WordPress/revelation-presentations/assets/runtime/js/{offline-bundle.js,.min.js,.min.js.map,translate.js,translations.json}` and a second full copy under `WordPress/build/…`. All gitignored (not tracked bloat), but they are rebuilt by `wp:sync-runtime`, which currently runs twice per `npm run build`. Copy from `revelation/dist` / `revelation/js` in one step.
-- **`oldcss`:** `assets/oldcss/1.0.6` (9.1 MB) is untracked and fetched; a fresh clone silently depends on it (R9). Decide: track it, or generate it deterministically.
 - **Build scripts:** `fetch-wordpress-libs.js` is a 24-line wrapper of `download-libs.js`.
 
 ---

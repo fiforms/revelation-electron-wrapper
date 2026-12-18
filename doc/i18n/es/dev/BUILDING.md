@@ -37,7 +37,7 @@ npm install
 Esto hará lo siguiente (mediante `scripts/preinstall.js` y `scripts/postinstall.js`):
 - Ejecutar `npm install --omit=dev` y `npm run build` dentro del submódulo `revelation/`
 - Instalar todos los paquetes de npm
-- Descargar recursos remotos (Biblias, ffmpeg solo en macOS/Windows, effectgenerator, miniaturas de temas, oldcss, galería de mediafx)
+- Descargar recursos remotos (Biblias, ffmpeg solo en macOS/Windows, effectgenerator, miniaturas de temas, galería de mediafx)
 - Descargar desde GitHub las dependencias PHP del plugin de WordPress
 
 Los paquetes de plugins (highlight, math, revealchart, appearance) *no* se copian en el momento de la instalación; `npm run build` se encarga de ello.
@@ -62,9 +62,6 @@ El proyecto descarga varios recursos precompilados durante `npm install`:
   - Se almacenan en la carpeta de código fuente: `revelation/css/theme-thumbnails/`
   - Se copian a dist durante la compilación (sobreviven a las recompilaciones)
   - Como alternativa, genéralas iniciando la aplicación y eligiendo "Help → Debug → Generate Theme Thumbnails" (se guardan en la carpeta de código fuente)
-- **oldcss** — Recursos CSS heredados
-  - Se pueden ignorar si la compatibilidad total con versiones anteriores no es una prioridad
-  - Como alternativa, extráelos de una versión anterior
 - **Galería de mediafx** — Videos de vista previa de los efectos de MediaFX
   - Como alternativa, genérala ejecutando `./generate_gallery.sh` dentro de `plugins/mediafx/gallery/` (solo Linux/Mac)
 
@@ -95,7 +92,7 @@ Esto completará la instalación sin descargar ningún recurso remoto (ni los re
 
 Si omitiste las descargas y quieres obtenerlas después:
 
-- `npm run fetch-blobs` — Descarga la Biblia KJV (las demás: `node plugins/bibletext/fetch-bibles.js --all`), ffmpeg (solo macOS/Windows), effectgenerator, miniaturas de temas, oldcss, la galería de mediafx y las bibliotecas PHP de WordPress (la misma lista que ejecuta `npm install`)
+- `npm run fetch-blobs` — Descarga la Biblia KJV (las demás: `node plugins/bibletext/fetch-bibles.js --all`), ffmpeg (solo macOS/Windows), effectgenerator, miniaturas de temas, la galería de mediafx y las bibliotecas PHP de WordPress (la misma lista que ejecuta `npm install`)
 
 Si alguna descarga específica falla, el proceso continúa con las demás (no son críticas para el desarrollo).
 
@@ -246,8 +243,8 @@ Inicia la aplicación Electron con recarga en caliente para el desarrollo de tem
 npm run build
 ```
 
-Ejecuta, en orden: la compilación de `revelation/`, `revelation/scripts/fetch-oldcss.js`, `fetch-theme-thumbnails.js`
-(ambos se omiten si ya existen), `copy-theme-thumbnails.js`, `copy-plugins.js`,
+Ejecuta, en orden: la compilación de `revelation/`, `fetch-theme-thumbnails.js`
+(se omite si ya existe), `copy-theme-thumbnails.js`, `copy-plugins.js`,
 `build-offline-plugins.js`, `wp:sync-runtime` y `wp:package`. Los dos últimos copian los recursos de
 ejecución en `WordPress/revelation-presentations/` y escriben
 `WordPress/build/revelation-presentations-wordpress-plugin-<version>.zip`

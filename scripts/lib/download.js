@@ -3,8 +3,7 @@
 // writes to <dest>.part and renames on success (an interrupted run never leaves a truncated file), and rejects with
 // Error('HTTP <status>') so callers can test /HTTP 404/.
 // Callers: scripts/fetch-ffmpeg.js, fetch-effectgenerator.js, fetch-theme-thumbnails.js, fetch-mediafx-gallery.js,
-// download-libs.js, build-popplerpdf-win.js. Not used by revelation/scripts/fetch-oldcss.js (submodule) or
-// plugins/bibletext/fetch-bibles.js.
+// download-libs.js, build-popplerpdf-win.js. Not used by plugins/bibletext/fetch-bibles.js.
 const fs = require('fs');
 const https = require('https');
 

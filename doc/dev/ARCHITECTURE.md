@@ -429,6 +429,5 @@ The target style for new and refactored main-process code (`main.js` and `lib/` 
 `revelation/` is a separate git repository that must also run standalone. Commit and push changes there
 first, then update the submodule pointer in the wrapper. `git status` showing `M revelation` means the
 checked-out submodule commit differs from the one the wrapper records. Cross-repo contracts to keep in
-step by hand: `CSS_VERSION_SNAPSHOTS` in
-`lib/exportPresentation.js` ↔ `revelation/js/compiler/compiler-utils.js`; `deriveThumbnailName` in several
+step by hand: `deriveThumbnailName` in several
 files; the theme-CSS exclusion list in `otherEventHandlers.js` and `themeThumbnailer.js`.

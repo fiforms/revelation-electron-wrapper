@@ -37,7 +37,7 @@ npm install
 This will (via `scripts/preinstall.js` and `scripts/postinstall.js`):
 - Run `npm install --omit=dev` and `npm run build` inside the `revelation/` submodule
 - Install all npm packages
-- Download remote assets (Bibles, ffmpeg on macOS/Windows only, effectgenerator, theme thumbnails, oldcss, mediafx gallery)
+- Download remote assets (Bibles, ffmpeg on macOS/Windows only, effectgenerator, theme thumbnails, mediafx gallery)
 - Download WordPress plugin PHP dependencies from GitHub
 
 Plugin bundles (highlight, mathjax, revealchart, appearance) are *not* copied at install time; `npm run build` does that.
@@ -62,9 +62,6 @@ The project downloads several pre-built resources during `npm install`:
   - Stored in source folder: `revelation/css/theme-thumbnails/`
   - Copied into dist during build (survives rebuilds)
   - Alternatively, generate by launching the application and choosing "Help → Debug → Generate Theme Thumbnails" (saves to source folder)
-- **oldcss** — Legacy CSS assets
-  - Safe to ignore if full backwards compatibility is not a priority
-  - Alternatively, extract from a previous release
 - **mediafx gallery** — MediaFX effect preview videos
   - Alternatively, generate by running `./generate_gallery.sh` inside `plugins/mediafx/gallery/` (Linux/Mac only)
 
@@ -95,7 +92,7 @@ This will complete the installation without downloading any remote resources (bo
 
 If you skipped downloads and want to fetch them later:
 
-- `npm run fetch-blobs` — Downloads the KJV Bible (others: `node plugins/bibletext/fetch-bibles.js --all`), ffmpeg (macOS/Windows only), effectgenerator, theme thumbnails, oldcss, the mediafx gallery and the WordPress PHP libraries (the same list `npm install` runs)
+- `npm run fetch-blobs` — Downloads the KJV Bible (others: `node plugins/bibletext/fetch-bibles.js --all`), ffmpeg (macOS/Windows only), effectgenerator, theme thumbnails, the mediafx gallery and the WordPress PHP libraries (the same list `npm install` runs)
 
 If specific downloads fail, the process continues with others (they are non-critical for development).
 
@@ -265,8 +262,8 @@ Starts the Electron app with hot-reload for theme development.
 npm run build
 ```
 
-Runs, in order: the `revelation/` build, `revelation/scripts/fetch-oldcss.js`, `fetch-theme-thumbnails.js`
-(both skip if already present), `copy-theme-thumbnails.js`, `copy-plugins.js`,
+Runs, in order: the `revelation/` build, `fetch-theme-thumbnails.js`
+(skips if already present), `copy-theme-thumbnails.js`, `copy-plugins.js`,
 `build-offline-plugins.js`, `wp:sync-runtime` and `wp:package`. The last two copy runtime
 assets into `WordPress/revelation-presentations/` and write
 `WordPress/build/revelation-presentations-wordpress-plugin-<version>.zip`

@@ -26,7 +26,7 @@ npm install
 npm start
 ```
 
-`npm install` builds the `revelation/` submodule (preinstall) and then downloads large binaries and legacy CSS
+`npm install` builds the `revelation/` submodule (preinstall) and then downloads large binaries
 (postinstall). To skip those downloads, for example on a slow connection or in CI, set `SKIP_BLOBS=1`:
 
 ---

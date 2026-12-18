@@ -26,7 +26,7 @@ npm install
 npm start
 ```
 
-`npm install` compila el submódulo `revelation/` (preinstall) y luego descarga binarios grandes y CSS heredado
+`npm install` compila el submódulo `revelation/` (preinstall) y luego descarga binarios grandes
 (postinstall). Para omitir esas descargas, por ejemplo con una conexión lenta o en CI, establece `SKIP_BLOBS=1`:
 
 ---
