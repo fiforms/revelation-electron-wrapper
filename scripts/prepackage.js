@@ -15,6 +15,7 @@ const { stashMove, stashCopy, restoreAll, hasPendingStash } = require('./package
 const { popplerPluginDir, detectPopplerPayload, popplerPluginZipName } = require('./popplerpdf-payload');
 const { zipDirectory } = require('./dist-popplerpdf');
 const { readPluginVersion, buildZipFilename } = require('./lib/wp-plugin');
+const { BUILD_ONLY_REVELATION_PACKAGES } = require('./lib/revelation-runtime');
 
 const rootDir = path.resolve(__dirname, '..');
 const revelationDir = path.join(rootDir, 'revelation');
@@ -211,24 +212,7 @@ async function run() {
   removePresentationDirs();
   removeBibleDerivedFiles();
   pruneRevelationDevDependencies();
-  pruneNodeModulesDir(path.join(revelationDir, 'node_modules'), [
-    '@parcel',
-    '@types',
-    'chart.js',
-    'es-abstract',
-    'highlight.js',
-    // Copied (trimmed) into plugins/mathjax/mathjax by scripts/copy-plugins.js; nothing loads them at run time.
-    'mathjax',
-    '@mathjax',
-    // Build-only (npm run build ran before packaging). `npm prune --production` already drops these
-    // devDependencies; listed again in case a production dependency ever pulls one in.
-    '@esbuild',
-    'esbuild',
-    'npm',
-    'node-addon-api',
-    'sass',
-    'reveal.js-plugins'
-  ]);
+  pruneNodeModulesDir(path.join(revelationDir, 'node_modules'), BUILD_ONLY_REVELATION_PACKAGES);
   pruneDanglingBinLinks(path.join(revelationDir, 'node_modules'));
   await packagePopplerPlugin();
 
