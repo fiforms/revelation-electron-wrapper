@@ -37,6 +37,8 @@
       "!test-results/**",
       "!gnome-extension/**",
       "!.package-stash/**",
+      "!ffmpeg-out/**",
+      "!ffmpeg-build-work/**",
       "!.gitmodules",
       "!AGENTS.md",
       "!CLAUDE.md",
