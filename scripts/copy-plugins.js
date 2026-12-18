@@ -15,14 +15,13 @@ const highlightPluginJS = path.join(nodeModulesPath, 'reveal.js', 'dist', 'plugi
 const highlightBundleOutDir = path.join(pluginsPath, 'highlight', 'highlight');
 const highlightBundleOut = path.join(highlightBundleOutDir, 'plugin.bundle.mjs');
 const highlightBundleJsOut = path.join(highlightBundleOutDir, 'plugin.bundle.js');
-const highlightBundleMinOut = path.join(highlightBundleOutDir, 'plugin.bundle.min.js');
 const realHighlightJS = path.join(revelationPath, 'node_modules', 'highlight.js', 'es', 'index.js');
 
 function copyHighlightPlugin() {
   // Ensure destination folder exists
   fs.mkdirSync(highlightBundleOutDir, { recursive: true });
 
-  // Bundle a readable ESM build plus a minified JS copy for distribution.
+  // Bundle one ESM build; plugin.bundle.js is a copy for hosts that serve .mjs with the wrong MIME type.
   console.log('📦 Bundling highlight plugin...');
   const esbuildModulePath = path.join(nodeModulesPath, 'esbuild');
   let esbuild;
@@ -50,13 +49,7 @@ function copyHighlightPlugin() {
   if (fs.existsSync(highlightMapOut)) {
     fs.copyFileSync(highlightMapOut, `${highlightBundleJsOut}.map`);
   }
-  esbuild.buildSync({
-    ...highlightBuildOptions,
-    outfile: highlightBundleMinOut,
-    minify: true
-  });
-  console.log(`✅ Bundled readable highlight plugin: ${highlightBundleOut}`);
-  console.log(`✅ Bundled minified highlight plugin: ${highlightBundleMinOut}`);
+  console.log(`✅ Bundled highlight plugin: ${highlightBundleOut} (+ .js copy)`);
 
   // Copy highlight.js theme CSS
   const stylesDir = path.join(revelationPath, 'node_modules', 'highlight.js', 'styles');
@@ -153,12 +146,10 @@ function copyAppearancePlugin() {
   // links appearance.css itself.
   const destMjs = path.join(appearanceDestDir, 'plugin.bundle.mjs');
   const destJs  = path.join(appearanceDestDir, 'plugin.bundle.js');
-  const destMin = path.join(appearanceDestDir, 'plugin.bundle.min.js');
   const destCss = path.join(appearanceDestDir, 'appearance.css');
 
   fs.copyFileSync(srcMjs, destMjs);
   fs.copyFileSync(srcMjs, destJs);
-  fs.copyFileSync(srcMjs, destMin);
   fs.copyFileSync(srcCss, destCss);
 
   console.log(`✅ Copied appearance plugin: ${destMjs}`);

@@ -35,15 +35,6 @@ function copyFileStrict(sourcePath, destPath) {
   fs.copyFileSync(sourcePath, destPath);
 }
 
-function copyFileIfExists(sourcePath, destPath) {
-  if (!fs.existsSync(sourcePath)) {
-    return false;
-  }
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  fs.copyFileSync(sourcePath, destPath);
-  return true;
-}
-
 function minifyJsFile(sourcePath, destPath) {
   ensureExists(sourcePath);
   const esbuildModulePath = path.join(rootDir, 'revelation', 'node_modules', 'esbuild');
@@ -122,10 +113,6 @@ function syncHostedPlugins() {
   copyFileStrict(
     path.join(rootDir, 'plugins', 'highlight', 'highlight', 'plugin.bundle.js'),
     path.join(pluginAssetsDir, 'highlight', 'highlight', 'plugin.bundle.js')
-  );
-  copyFileIfExists(
-    path.join(rootDir, 'plugins', 'highlight', 'highlight', 'plugin.bundle.min.js'),
-    path.join(pluginAssetsDir, 'highlight', 'highlight', 'plugin.bundle.min.js')
   );
 
   copyFileStrict(

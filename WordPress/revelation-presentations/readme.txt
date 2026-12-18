@@ -111,7 +111,6 @@ Examples in the packaged plugin:
 * `assets/runtime/js/offline-bundle.js` is the readable hosted runtime bundle.
 * `assets/runtime/js/offline-bundle.min.js` is a minified copy generated from that bundle.
 * `assets/plugins/highlight/highlight/plugin.bundle.mjs` and `assets/plugins/highlight/highlight/plugin.bundle.js` are readable bundled Highlight plugin files.
-* `assets/plugins/highlight/highlight/plugin.bundle.min.js` is the minified Highlight bundle.
 * `assets/plugins/revealchart/revealchart/chart.umd.js` is the readable Chart.js bundle copied from the upstream package.
 * `assets/plugins/revealchart/revealchart/chart.umd.min.js` is the upstream minified Chart.js bundle.
 

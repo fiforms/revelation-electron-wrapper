@@ -81,7 +81,12 @@
       },
       {
         "from": "plugins",
-        "to": "plugins"
+        "to": "plugins",
+        "filter": [
+          "**/*",
+          "!**/*.map",
+          "!highlight/highlight/plugin.bundle.js"
+        ]
       },
       {
         "from": "http_admin",
