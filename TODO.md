@@ -62,7 +62,7 @@ bootstrap and the compiler) or a plugin dependency.
 
 ## Replace the Vite dev server at runtime
 
-**Decided 2026-12-17; not started.** The app serves everything through Vite's *dev* server. The default
+**Decided 2026-12-17; steps 1–6 done the same day.** The app serves everything through Vite's *dev* server. The default
 `localhost` mode binds it to loopback; the Network setting starts it with `--host` (with `allowedHosts: true`),
 which is what LAN viewers, remotes and peers need. Almost every Vite advisory of the last two years
 (`server.fs.deny` bypasses, `/__open-in-editor`, the GHSA-p4f5-76q4-ffq7 RCE) applies when the dev server is
@@ -119,10 +119,12 @@ are connect-style middleware and socket brokers; `vite.plugins.js` only assemble
    CLI as a process, strict port) and `tests/pageModuleGraph.test.js` (raw-served pages must not reach bare imports).
    **Needs a manual run of the app** (not testable here): main window, presentation + speaker view, handout,
    builder preview live reload, media library and picker, a LAN follower reloading on edit, HTTPS mode, export.
-6. **Ship less:** remove `vite` (and `vite.config.js`, `vite.plugins.js`, `tests/helpers/server.cjs`'s Vite half).
-   Vite is a runtime dependency today, so it and rolldown ship (build-only packages are already pruned by
-   `scripts/prepackage.js`). This matters twice: `lib/appResources.js` mirrors all of `revelation/`, node_modules
-   included, into the user's profile.
+6. **Ship less** (done 2026-12-17): `vite` uninstalled, `vite.config.js` and `vite.plugins.js` deleted, the test
+   harness runs only `server/main.js` (the contract's last section now checks that what Vite used to serve is a
+   404, and an unsatisfiable Range is a 416). The `/__open-in-editor` block went with it (the route only existed in
+   Vite). Also dropped the unused top-level `cors` dependency and declared `serve-static`, which `server/` requires
+   directly. `revelation/node_modules` went from 185 MB to 147 MB in a developer checkout; the packaged app and
+   its userData mirror lose Vite, rolldown and lightningcss.
 7. **Docs:** `revelation/doc/SECURITY.md` endpoint table (drop the `/@fs`, `/node_modules` rows; add
    `/server-events-socket`), `revelation/doc/ARCHITECTURE.md`, `doc/dev/ARCHITECTURE.md` (`AGENTS.md` and
    `CLAUDE.md` updated with step 5), setting names (`viteServerPort` can stay as a config key). The
@@ -134,11 +136,11 @@ are connect-style middleware and socket brokers; `vite.plugins.js` only assemble
 * **Missing files:** Vite answers 200 + `index.html`; the plain server answers 404 (plain text). Still to check
   by hand: that `presentations.js` / `handout.js` / `imports-loader.js` show a sensible error for a missing
   markdown or `imports:` file (under Vite they received HTML and may have treated it as markdown).
-* **Unsatisfiable Range** on presentation media: Vite answers **500**; the plain server answers 416.
+* **Unsatisfiable Range** on presentation media: settled. 416 (Vite answered 500).
 * **Standalone mode:** settled. `server/app.js` mounts `presentations_<key>/` explicitly in both modes.
 * **Developer loop:** settled. `npm run dev` in the submodule runs `server/main.js` (vendor modules rebuilt by
   `prestart`, ~0.1 s) beside the sass watch; `js/` is served unbundled, so an edit needs only a page reload. No
-  module HMR. `npm run dev:vite` keeps the old setup until Vite is removed.
+  module HMR.
 
 ---
 
@@ -151,7 +153,7 @@ and most of F3) are in the CHANGELOG. Nothing open is rated above Medium.
 
 ### F7 — `/plugins_<key>/` serves main-process plugin source over the network
 
-**Medium** · `revelation/vite.plugins.js` (plugins static mount in `configureServer`)
+**Medium** · `revelation/server/app.js` (plugins static mount in `buildRouter`)
 
 The mount passes `{}`, so it keeps `serve-static`'s default `index` behaviour
 and serves the *entire* plugin directory — including files that only ever run
@@ -173,7 +175,7 @@ Estimated ~1 hour.
 
 **Low** · `lib/apiServer.js`
 
-The Vite side is fixed: its loopback-only routes (`index.json`, `/admin`,
+The local server's side is fixed: its loopback-only routes (`index.json`, `/admin`,
 `/peer/status`) require a `Host` of `localhost`, `127.0.0.1` or `[::1]` as well
 as a loopback socket (`isLoopbackRequest` in `revelation/server/network.js`),
 so `allowedHosts: true` no longer opens them to rebinding.

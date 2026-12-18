@@ -6,7 +6,7 @@
 //
 // Hooks / manifest fields:
 //   - main-process only (no clientHookJS), priority 95; control UI is screenstream.html, loaded from a
-//     local file (not the Vite server) because getDisplayMedia needs a secure context
+//     local file (not the local server) because getDisplayMedia needs a secure context
 //   - adds "Plugins > Stream Screen (RIST)..." to the main menu and a sidebar button
 //   - api (IPC plugin-trigger 'screenstream'): open-window, get-info, get-audio-devices, get-status, start, stop,
 //     push-chunk

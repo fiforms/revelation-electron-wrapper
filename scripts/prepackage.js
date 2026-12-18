@@ -216,11 +216,10 @@ async function run() {
     'chart.js',
     'es-abstract',
     'highlight.js',
-    // Build-only (npm run build ran before packaging). `npm prune --production` already drops the
-    // devDependencies; these stay listed because Vite still pulls some in as optional peers.
+    // Build-only (npm run build ran before packaging). `npm prune --production` already drops these
+    // devDependencies; listed again in case a production dependency ever pulls one in.
     '@esbuild',
     'esbuild',
-    'lightningcss*',
     'npm',
     'node-addon-api',
     'sass',

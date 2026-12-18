@@ -18,15 +18,15 @@
  * app.whenReady() SEQUENCE:
  *   splash -> resolveFfmpegBinary -> first-run language/setup window (may relaunch the app) ->
  *   regenerate the "readme" docs presentation if app version changed -> serverManager.startServers
- *   (Vite in an Electron utilityProcess) -> LAN IP watcher, mDNS, peerCommandClient, apiServer ->
+ *   (revelation/server/main.js in an Electron utilityProcess) -> LAN IP watcher, mDNS, peerCommandClient, apiServer ->
  *   createMainWindow({deferShow}) -> splash hand-off -> queued .revel file -> Linux .revel icon ->
  *   application menu -> update check (1.5 s later). Always-open presentation screens start 12 s later.
- * SHUTDOWN: 'before-quit' stops mDNS, peer client, API server, IP watcher and Vite;
+ * SHUTDOWN: 'before-quit' stops mDNS, peer client, API server, IP watcher and the local server;
  *   'window-all-closed' quits (except macOS). The main window refuses to close while other
  *   windows are open (unless Always Open mode, which closes them all and quits).
  *
  * WINDOWS: main.js creates none itself. The main window is lib/mainWindow.js (preload.js, loads
- *   /presentations.html or /admin/settings.html from Vite); the first-run window is lib/firstRunWizard.js
+ *   /presentations.html or /admin/settings.html from the local server); the first-run window is lib/firstRunWizard.js
  *   (preload_first_run.js). Other window types live in lib/: presentation (preload_presentation.js), handout
  *   (preload_handout.js), profile dialog (preload_profile_dialog.js); about/export/builder/create
  *   windows reuse preload.js; the splash and offscreen export windows have no preload.
@@ -252,7 +252,7 @@ app.whenReady().then(async () => {
   });
 
   // Show the splash before any slow startup work (ffmpeg probe, docs
-  // generation, Vite) so the user sees the app is starting.
+  // generation, the local server) so the user sees the app is starting.
   splashWindow.show();
 
   // Resolve ffmpeg binary early for all code paths (including plugins). Kept on AppContext, not in
@@ -282,7 +282,7 @@ app.whenReady().then(async () => {
 
   // Replace the sync LAN-address guess with the default-route address before anything hands it out.
   AppContext.hostLANURL = await serverManager.detectHostURL(AppContext.config.mode);
-  // Start the Vite server and the networking services (LAN IP watcher, mDNS, peer sync, control API)
+  // Start the local server and the networking services (LAN IP watcher, mDNS, peer sync, control API)
   await serverManager.startServers(AppContext.config.mode, AppContext);
   serverManager.startIPWatcher(AppContext);
   mdnsManager.refresh(AppContext);
@@ -323,7 +323,7 @@ app.whenReady().then(async () => {
   }, 1500);
 });
 
-// Shut down timers, networking and the Vite server before the app exits
+// Shut down timers, networking and the local server before the app exits
 app.on('before-quit', () => {
   appQuitting = true;
   mainWindow.cancelAlwaysOpenScreens();
@@ -347,7 +347,7 @@ app.on('activate', () => {
   }
 });
 
-// Used by IPC "reload-servers" and the settingsWindow reset/delete actions: force-restarts Vite
+// Used by IPC "reload-servers" and the settingsWindow reset/delete actions: force-restarts the local server
 // (serverManager.switchMode), rebuilds the menu and plugin list, closes and recreates the main window.
 // It does NOT re-read config.json; call AppContext.reloadConfig() first if the file changed.
 AppContext.reloadServers = async () => {

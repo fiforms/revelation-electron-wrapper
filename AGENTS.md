@@ -53,7 +53,7 @@ revelation-electron-wrapper/
 |-------|-----------|
 | Desktop shell | Electron 44.x (needs Node 22.12+ to build) |
 | Presentation engine | Reveal.js 6.x (inside submodule) |
-| Framework build | esbuild (`build:vendor`, `build:offline`) and sass (`build:theme`), inside the submodule; Vite is still installed for `npm run dev:vite` until it is removed |
+| Framework build | esbuild (`build:vendor`, `build:offline`) and sass (`build:theme`), inside the submodule; no Vite |
 | Markdown / front matter | Marked + js-yaml (compiler in `revelation/js/compiler/`) |
 | Real-time sync | Socket.IO (three servers on three paths) |
 | HTTP serving | `revelation/server/main.js` (Node `http`/`https` + express) hosting the stack in `revelation/server/app.js`; Node `http` for the control API |

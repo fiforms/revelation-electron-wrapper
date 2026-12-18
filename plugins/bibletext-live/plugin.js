@@ -67,7 +67,7 @@ function getLiveRoomId() {
 function getPresenterSocketEndpoint() {
   const usePublic = AppCtx?.config?.useRemotePublicServer === true;
 
-  // Default: this machine's own Vite server. Decks resolve the relative path
+  // Default: this machine's own server. Decks resolve the relative path
   // against their own origin, but the main process has no window.location, so
   // build the loopback URL explicitly.
   if (!usePublic) {

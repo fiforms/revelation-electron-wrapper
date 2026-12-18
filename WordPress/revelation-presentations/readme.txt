@@ -119,7 +119,7 @@ Build and sync scripts:
 
 * https://github.com/fiforms/revelation-electron-wrapper/blob/main/scripts/copy-plugins.js
 * https://github.com/fiforms/revelation-electron-wrapper/blob/main/scripts/wp-sync-runtime-assets.js
-* https://github.com/fiforms/revelation-electron-wrapper/blob/main/revelation/vite.config.js
+* https://github.com/fiforms/revelation-electron-wrapper/blob/main/revelation/scripts/build-offline.js
 
 = Which third-party libraries are bundled with the plugin package? =
 

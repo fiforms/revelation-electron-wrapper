@@ -11,7 +11,7 @@
 // Hooks / manifest fields:
 //   - main-process only (no clientHookJS), priority 90
 //   - adds "Presentation > Share Media to Peers..." to the main menu
-//   - opens a BrowserWindow on mediashare.html (loaded from the Vite server)
+//   - opens a BrowserWindow on mediashare.html (loaded from the local server)
 //   - api (IPC plugin-trigger 'mediashare'): open-window, get-active-shares,
 //     pick-and-share, stop-share, stop-all-shares
 //   - app 'before-quit': revoke all tokens, delete temp presentation dirs

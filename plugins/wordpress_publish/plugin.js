@@ -7,7 +7,7 @@
 // Hooks / manifest fields: priority 102, clientHookJS
 // 'client.js' (adds a "WordPress Publish..." presentation-list menu item),
 // exposeToBrowser true. register() adds "Presentation > WordPress Sync..." to the
-// main menu. Opens two BrowserWindows served by the Vite plugin route:
+// main menu. Opens two BrowserWindows served by the local server:
 // pairing.html (pair/publish/media sync) and sync.html (hosted-presentation list).
 //
 // IPC (plugin-trigger 'wordpress_publish', see `api` at the bottom):
