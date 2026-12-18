@@ -55,17 +55,12 @@ let peerPushActive = false;
 let peerLinked = false;
 let previewPeerModeEnabled = false;
 let peerPushResolve = null;
-// Re-link timing after a save, relative to the peer's HMR event (~1.3–2 s after
-// save: watcher debounce 1.2 s + reindex). Peers ignore navigation within 3 s of
-// the HMR event (presentations.js onBeforeSync).
-//  - same slide as peers last saw: re-link before the HMR event (~1 s) -> nothing
-//    pending yet, no reload; the HMR then defers to the next navigation as usual.
-//  - different slide: land after it -> onBeforeSync fades, reloads and drops the
-//    navigation, so peers never visibly jump to the new slide on stale content.
-const PEER_RELINK_SAME_SLIDE_MS = 1000;
-const PEER_RELINK_NEW_SLIDE_MS = 5200;
-// Where peers were last sent: set on push and when the link is broken.
-let peerLastSentIndices = null;
+// Re-link forces a peer reload: before slide sync resumes, the builder asks the server
+// (electronAPI.forcePresentationReload) to send a forced `reload-presentations`, which reloads any
+// peer holding a pending reload of this deck, on the slide it shows (js/presentations.js). The
+// server first flushes its file watcher, so a save made just before is reported ahead of the force.
+// After saving, wait this long so the watcher has seen the write before the flush.
+const PEER_RELINK_SETTLE_MS = 500;
 let peerRelinkWaiting = false;
 let _peerSaveFn = null;
 
@@ -513,7 +508,6 @@ async function pushToPeers() {
     await window.electronAPI.sendPeerCommand({ type: 'open-presentation', payload: { url } });
     peerPushActive = true;
     peerLinked = true;
-    peerLastSentIndices = { ...previewBridgeDeck.getIndices() };
     updatePeerLinkUI();
     // The iframe pre-pauses multiplex on load; unpause so peers get the current slide.
     sendPreviewCommand('resumeRevealRemote');
@@ -527,7 +521,6 @@ async function pushToPeers() {
 
 function unlinkPeers() {
   if (!peerPushActive || !peerLinked) return;
-  peerLastSentIndices = { ...previewBridgeDeck.getIndices() };
   peerLinked = false;
   updatePeerLinkUI();
   sendPreviewCommand('pauseRevealRemote');
@@ -537,11 +530,18 @@ async function togglePeerLink() {
   if (!peerPushActive) return;
   if (peerLinked) {
     unlinkPeers();
-  } else {
+    return;
+  }
+  // Blink an hourglass on the link button while we save and reload; disabled so a second
+  // click can't re-link early.
+  const blinkTimer = setInterval(() => {
+    previewLinkBtn.style.opacity = previewLinkBtn.style.opacity === '0.25' ? '' : '0.25';
+  }, 400);
+  previewLinkBtn.textContent = '⏳';
+  peerRelinkWaiting = true;
+  previewLinkBtn.disabled = true;
+  try {
     if (state.dirty && _peerSaveFn) {
-      const now = previewBridgeDeck.getIndices();
-      const sent = peerLastSentIndices;
-      const slideChanged = !sent || now.h !== sent.h || now.v !== sent.v;
       setStatus(tr('Saving before re-linking…'));
       try {
         await _peerSaveFn();
@@ -550,27 +550,26 @@ async function togglePeerLink() {
         setStatus(tr('Save failed — not re-linking.'));
         return;
       }
-      // Blink an hourglass on the link button while we wait; disabled so a second
-      // click can't re-link early.
-      const blinkTimer = setInterval(() => {
-        previewLinkBtn.style.opacity = previewLinkBtn.style.opacity === '0.25' ? '' : '0.25';
-      }, 400);
-      previewLinkBtn.textContent = '⏳';
-      peerRelinkWaiting = true;
-      previewLinkBtn.disabled = true;
-      try {
-        await new Promise((r) => setTimeout(r, slideChanged ? PEER_RELINK_NEW_SLIDE_MS : PEER_RELINK_SAME_SLIDE_MS));
-      } finally {
-        clearInterval(blinkTimer);
-        peerRelinkWaiting = false;
-        previewLinkBtn.style.opacity = '';
-        previewLinkBtn.disabled = false;
-      }
+      await new Promise((r) => setTimeout(r, PEER_RELINK_SETTLE_MS));
     }
-    peerLinked = true;
+    // Peers still showing old content reload now, before slide sync resumes, so they never
+    // move to another slide on stale content.
+    try {
+      await window.electronAPI?.forcePresentationReload?.({ slug, mdFile });
+    } catch (err) {
+      console.warn('Peer reload request failed:', err);
+    }
+  } finally {
+    clearInterval(blinkTimer);
+    peerRelinkWaiting = false;
+    previewLinkBtn.style.opacity = '';
+    previewLinkBtn.disabled = false;
     updatePeerLinkUI();
-    sendPreviewCommand('resumeRevealRemote');
   }
+  if (!peerPushActive) return;
+  peerLinked = true;
+  updatePeerLinkUI();
+  sendPreviewCommand('resumeRevealRemote');
 }
 
 async function unpushPeers() {

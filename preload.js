@@ -231,6 +231,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   addPresentationVariant: (payload) => ipcRenderer.invoke('add-presentation-variant', payload),
   copyPresentationMedia: (payload) => ipcRenderer.invoke('copy-presentation-media', payload),
   savePresentationMarkdown: (payload) => ipcRenderer.invoke('save-presentation-markdown', payload),
+  forcePresentationReload: (payload) => ipcRenderer.invoke('force-presentation-reload', payload),
   cleanupPresentationTemp: (payload) => ipcRenderer.invoke('cleanup-presentation-temp', payload),
   configureBuilderSpellcheck: (options) => configureBuilderSpellcheck(options),
   getWordSuggestions: (word) => {

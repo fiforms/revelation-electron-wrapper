@@ -308,3 +308,29 @@ test('builder save: an unchanged re-save is announced to the server; a real chan
     fs.rmSync(presentationsDir, { recursive: true, force: true });
   }
 });
+
+test('builder re-link: force-presentation-reload confines the deck path and asks the server to reload now', async () => {
+  const { presentationBuilderWindow: builder } = require('../lib/presentationBuilderWindow');
+  const { serverManager } = require('../lib/serverManager');
+  const presentationsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'revelation-relink-'));
+  fs.mkdirSync(path.join(presentationsDir, 'sermon'));
+  const handlers = {};
+  builder.register({ handle: (name, fn) => { handlers[name] = fn; }, on() {} },
+    { config: { presentationsDir }, log() {}, error() {} });
+  const requests = [];
+  const original = serverManager.requestVite;
+  serverManager.requestVite = async (message) => { requests.push(message); return { type: 'presentation-reload-now-done' }; };
+  try {
+    const force = (payload) => handlers['force-presentation-reload']({}, payload);
+    assert.deepStrictEqual(await force({ slug: 'sermon', mdFile: 'presentation.md' }), { success: true });
+    assert.deepStrictEqual(requests, [{ type: 'presentation-reload-now', slug: 'sermon', mdFile: 'presentation.md' }]);
+    await force({ slug: '../../etc/sermon', mdFile: 'presentation.md' });
+    assert.strictEqual(requests[1].slug, 'sermon', 'the slug is reduced to its last segment');
+    await assert.rejects(force({ slug: 'sermon', mdFile: '../../secret.md' }));
+    await assert.rejects(force({ slug: 'sermon' }));
+    assert.strictEqual(requests.length, 2, 'rejected requests never reach the server');
+  } finally {
+    serverManager.requestVite = original;
+    fs.rmSync(presentationsDir, { recursive: true, force: true });
+  }
+});
