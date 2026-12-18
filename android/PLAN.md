@@ -3,6 +3,7 @@
 Status (2026-12-18): **phase 0 done** (the server runs on the owner's Galaxy S23 Ultra, Android 17,
 arm64; list and media library work). **Phase 1 works** (show on device + presenter mode with the hidden master, confirmed by the owner).
 **Phase 2 works** (import file/URL/QR with media, tap to open; confirmed by the owner).
+**Phase 5 (release) set up**: signed release builds, [INSTALL.md](INSTALL.md).
 **Phase 3 works** (pairing from a desktop follower, Peer Push / Peer Close, and short app switches mid-presentation confirmed by the owner; long background stretches untested; see [Phase 3 as built](#phase-3-as-built)). Next: phase 5 (signed release APK); phase 4 (follower) is optional.
 Pointer from [TODO.md](../TODO.md). Build steps: [Building](#building).
 
@@ -283,9 +284,20 @@ node android/scripts/fetch-nodejs-mobile.js
 echo "sdk.dir=$HOME/Android/Sdk" > android/local.properties
 # each build
 cd android && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew assembleDebug
-~/Android/Sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+~/Android/Sdk/platform-tools/adb install -r app/build/outputs/apk/debug/revelation-snapshot-<version>-debug.apk
 ~/Android/Sdk/platform-tools/adb logcat -s NODEJS-MOBILE RevelationNode   # server log
 ```
+
+**Release builds** (`./gradlew assembleRelease` →
+`app/build/outputs/apk/release/revelation-snapshot-<version>-release.apk`) are signed with the
+owner's keystore, which never enters the repo. `~/.gradle/gradle.properties` names it
+(`revelationReleaseStoreFile`, `revelationReleaseKeyAlias`), and its password comes from the
+desktop keyring (`secret-tool store --label="REVELation release keystore" service
+revelation-release`; needs `libsecret-tools`). A release build stops if any of these is missing.
+Every update must be signed with the same keystore: back it up with its password. A debug build
+and a release build can't update each other (different keys); switching means uninstalling,
+which deletes the app's presentations and pairings. Instructions for recipients:
+[INSTALL.md](INSTALL.md).
 
 The Android SDK's new `android` CLI replaces `sdkmanager`:
 `~/Android/Sdk/cmdline-tools/latest/bin/android --sdk=$HOME/Android/Sdk sdk install <pkg>`.

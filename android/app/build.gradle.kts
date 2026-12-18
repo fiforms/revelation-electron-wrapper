@@ -1,6 +1,14 @@
 // The REVELation Android app. Before the first build: node android/scripts/fetch-nodejs-mobile.js
 // Each build runs android/scripts/prepare-node-project.js (task prepareNodeProject) to bundle the
 // server from ../revelation. Version name comes from the wrapper's package.json.
+//
+// Release signing (assembleRelease): nothing secret is in the repo. From ~/.gradle/gradle.properties:
+//   revelationReleaseStoreFile=/path/to/revelation-release.jks
+//   revelationReleaseKeyAlias=revelation
+// and the password from the desktop keyring (libsecret), never from a file:
+//   secret-tool store --label="REVELation release keystore" service revelation-release
+// (one password: a PKCS12 keystore uses the store password for the key). A release build stops with
+// a message if any of these is missing, rather than producing an unsigned APK. Debug builds need none.
 import groovy.json.JsonSlurper
 
 plugins {
@@ -13,6 +21,29 @@ val wrapperVersion = (JsonSlurper().parse(File(repoRoot, "package.json")) as Map
 // 1.2.3 -> 10203
 val wrapperVersionCode = wrapperVersion.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
     .let { (it + listOf(0, 0, 0)).take(3) }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+
+// APKs are named revelation-snapshot-<version>-<release|debug>.apk (android/INSTALL.md).
+base { archivesName.set("revelation-snapshot-$wrapperVersion") }
+
+// Only when a release build was asked for, so debug builds never touch the keyring.
+val wantsRelease = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+val releaseSigning: Triple<File, String, String>? = if (!wantsRelease) null else run {
+    val storePath = providers.gradleProperty("revelationReleaseStoreFile").orNull
+    val alias = providers.gradleProperty("revelationReleaseKeyAlias").orNull
+    val password = providers.exec {
+        commandLine("secret-tool", "lookup", "service", "revelation-release")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.map { it.trimEnd('\n') }.orNull
+    val problems = listOfNotNull(
+        "revelationReleaseStoreFile is not set in ~/.gradle/gradle.properties".takeIf { storePath.isNullOrBlank() },
+        "the keystore $storePath does not exist".takeIf { !storePath.isNullOrBlank() && !File(storePath).isFile },
+        "revelationReleaseKeyAlias is not set in ~/.gradle/gradle.properties".takeIf { alias.isNullOrBlank() },
+        "no password in the keyring (secret-tool store --label=\"REVELation release keystore\" service revelation-release)"
+            .takeIf { password.isNullOrEmpty() }
+    )
+    if (problems.isNotEmpty()) throw GradleException("Release signing not set up: " + problems.joinToString("; "))
+    Triple(File(storePath!!), alias!!, password!!)
+}
 
 android {
     namespace = "com.revelation.snapshot"
@@ -51,9 +82,21 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    signingConfigs {
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = releaseSigning.first
+                keyAlias = releaseSigning.second
+                storePassword = releaseSigning.third
+                keyPassword = releaseSigning.third
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -72,6 +115,9 @@ val prepareNodeProject by tasks.registering(Exec::class) {
     inputs.dir(File(repoRoot, "revelation/js"))
     inputs.dir(File(repoRoot, "revelation/dist"))
     inputs.file(File(repoRoot, "android/scripts/prepare-node-project.js"))
+    // The bundled wrapper modules and plugins (ANDROID_PLUGINS in that script).
+    inputs.dir(File(repoRoot, "lib"))
+    for (plugin in listOf("credit_ccli", "highlight", "mathjax")) inputs.dir(File(repoRoot, "plugins/$plugin"))
     outputs.file(File(projectDir, "src/main/assets/nodejs-project.zip"))
     outputs.file(File(projectDir, "src/main/assets/nodejs-project.zip.sha256"))
 }

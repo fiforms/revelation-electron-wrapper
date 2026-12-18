@@ -45,6 +45,20 @@ presentations and pushes them to peers, by running `revelation/server` in nodejs
 behind a WebView. Plan, phases, risks and dev-environment setup:
 **[android/PLAN.md](android/PLAN.md)**.
 
+### Android: libnode is not 16 KB page aligned
+
+nodejs-mobile v18.20.4 (the latest release, Oct 2024) ships a 4 KB-aligned `libnode.so`. Phones
+with 4 KB pages (the owner's S23, most phones today) run it fine but show Android's "App
+Compatibility" warning at startup; phones with 16 KB pages run it only in Android's compatibility
+mode, which is not guaranteed to last. The fix is merged upstream (nodejs-mobile PR #154, Nov 2025)
+but unreleased: release PR #155 is open, issue #161 asks for it, and the project has no active
+maintainer (Dec 2025). Options, as of 2026-12-18:
+- Watch for a release ("18.20.4+16kb-fix" or newer); then update the version and SHA-256 in
+  `android/scripts/fetch-nodejs-mobile.js`.
+- Or build libnode from nodejs-mobile `main` with the NDK (an hour or more; issue #161 has the
+  host-toolchain change a plain build needs) and pin that build instead.
+Not an option: re-aligning the shipped `.so` (alignment is fixed at link time).
+
 ## Desktop: import media with URL imports
 
 The desktop's "Import from URL" (`lib/importPresentation.js` → `importCore.downloadUrlPresentation`)
