@@ -92,40 +92,50 @@ are connect-style middleware and socket brokers; `vite.plugins.js` only assemble
 1. **Pin current behaviour first** (done 2026-12-17): `revelation/tests/server/serving-contract.test.cjs` checks
    pages, the whole module/stylesheet graph of every page, runtime-loaded assets, presentation-file content types,
    caching, validators and Range, reload events from loopback and the LAN, the loopback gates under every Vite query
-   suffix, and path traversal. Its last section lists the Vite-only surface and what the new server must answer
-   instead (404). The harness (`tests/helpers/vite-server.cjs`) exposes `impl` and `subscribe()`; a replacement
-   harness must return the same shape so the server suites run unchanged against both.
-2. **Build the server beside Vite:** `revelation/server/main.js` + `server/static.js` (mounts) +
-   `server/events.js`. Reuse `createRuntime()` from `vite.plugins.js` (move it into `server/`) so both front ends
-   share one middleware list. Add `tests/helpers/plain-server.cjs` and run every `tests/server/*.test.cjs` against
-   both (an `REVELATION_TEST_SERVER=plain` switch in the helper).
-3. **Vendor bundle + import maps:** `scripts/build-vendor.js` (esbuild, ESM, one file per specifier, shared
-   chunks so `socket.io-client` is one copy), import map in the five pages, CSP hash for it. Check that the
-   `reveal.js-remote` fork bundles as ESM. `scripts/build-offline.js` replaces `vite build`.
-4. **Events:** `js/server-events.js` (EventSource with automatic reconnect), swap the five listeners. LAN
-   followers must keep receiving `reload-presentations`: the contract test checks this. Note that
-   `media-picker.js` is served raw from the plugins folder (never through Vite's transform), so its
-   `import.meta.hot` listener appears to be dead today; the new helper fixes that for free.
-5. **Switch the wrapper:** `serverManager.js` forks `server/main.js`; `waitForServer` keeps requiring `text/html`
-   from `/`. Keep Vite as an opt-in `npm run dev:vite` for one release, then drop it.
-6. **Ship less:** move `vite` to devDependencies (then remove it); exclude devDependencies from the
-   `extraResources` copy of `revelation/node_modules` (today sass, esbuild and concurrently ship too).
-7. **Docs:** `revelation/doc/SECURITY.md` endpoint table (drop the `/@fs`, `/node_modules` row),
-   `doc/dev/ARCHITECTURE.md`, the `vite.plugins.js`/`vite.config.js` headers, `AGENTS.md`/`CLAUDE.md` "server
-   model" line, setting names (`viteServerPort` can stay as a config key).
+   suffix, path traversal, and that every inline script is allowed by its page's CSP. Its last section lists the
+   Vite-only surface and expects 404 from the plain server.
+2. **Build the server beside Vite** (done 2026-12-17): `revelation/server/app.js` is the whole stack as an express
+   Router (moved out of `vite.plugins.js`, which now only mounts it); `server/main.js` hosts it in plain Node
+   (`--port`, `--host`, `VITE_HTTPS_CERT`/`KEY`, strict port) and serves only the pages, `/js`, `/vendor` and
+   `assets/`; `server/public-relay.js` returns a router. `tests/helpers/server.cjs` runs every server suite against
+   both (`REVELATION_TEST_SERVER=plain|vite`; `npm run tests` does both). The presentations folder is now mounted
+   explicitly in standalone mode too, with the same cache rules.
+3. **Vendor bundle + import maps** (done 2026-12-17): `scripts/build-vendor.js` (esbuild, ESM, shared chunks,
+   `dist/vendor/importmap.json`); `server/pages.js` inserts the map and its CSP hash when `server/main.js` serves a
+   page (not under Vite, not in `pip.html`); `scripts/build-offline.js` replaces `vite build`. esbuild and sass are devDependencies: the packaged
+   app ships `revelation/` pre-built (`dist-*` run `npm run build` first) and `scripts/prepackage.js` prunes
+   devDependencies; the wrapper's preinstall (developer checkouts only) now does a full `npm install` before
+   `npm run build`, instead of `--omit=dev`, which only worked because Vite's optional peers brought sass in.
+4. **Events** (done 2026-12-17): `server/server-events.js` (Socket.IO at `/server-events-socket`, same-origin only,
+   receive-only) + `js/server-events.js` (`onServerEvent`, websocket transport only, inert in offline/hosted exports)
+   replace the five `import.meta.hot` listeners. Not Server-Sent Events: each open stream holds one of Chromium's six
+   HTTP/1.1 connections per origin, shared by all the app's windows. `plugins/mediafx/media-picker.html` carries its
+   own import map (it is served raw from the plugins folder; its old listener never fired).
+5. **Switch the wrapper** (next): `lib/serverManager.js` forks `revelation/server/main.js` instead of
+   `node_modules/vite/bin/vite.js`; `lib/appResources.js` probes that path in the userData mirror to decide when to
+   re-sync it, so swap the probe too; `waitForServer` keeps requiring `text/html` from `/`.
+   The port is now strict (exit on EADDRINUSE) instead of Vite's silent move to the next port. Rename the log
+   prefixes/service name. Keep `npm run dev:vite` in the submodule for one release, then drop Vite.
+6. **Ship less:** remove `vite` (and `vite.config.js`, `vite.plugins.js`, `tests/helpers/server.cjs`'s Vite half).
+   Vite is a runtime dependency today, so it and rolldown ship (build-only packages are already pruned by
+   `scripts/prepackage.js`). This matters twice: `lib/appResources.js` mirrors all of `revelation/`, node_modules
+   included, into the user's profile.
+7. **Docs:** `revelation/doc/SECURITY.md` endpoint table (drop the `/@fs`, `/node_modules` rows; add
+   `/server-events-socket`), `revelation/doc/ARCHITECTURE.md`, `doc/dev/ARCHITECTURE.md`, `AGENTS.md`/`CLAUDE.md`
+   "server model" line (now four Socket.IO paths), setting names (`viteServerPort` can stay as a config key). The
+   WordPress runtime copy of the page scripts (`WordPress/.../assets/runtime/js`) needs checking for the old
+   `import.meta.hot` code when it is next synced.
 
 ### Behaviour to decide deliberately, not by accident
 
-* **Missing files:** Vite answers 200 + `index.html`; the new server should answer 404. Check that
-  `presentations.js` / `handout.js` / `imports-loader.js` handle a 404 for a missing markdown or `imports:` file
-  (today they receive HTML and may treat it as markdown).
-* **Unsatisfiable Range** on presentation media: today **500** (serve-static's 416 falls into Vite's error
-  handler); the new server should answer 416.
-* **Standalone mode** (`npm run dev` in the submodule) serves `presentations_<key>/` from Vite's root; the new
-  server needs an explicit mount with the same cache rules as the custom-path mount. The harness cannot test this
-  under Vite (its standalone folder is outside Vite's root), so those checks are skipped until the switch.
-* **Developer loop:** `esbuild --watch` for vendor/offline bundles plus the existing sass watch; no module HMR
-  for editing revelation's own JS (a full reload is fine).
+* **Missing files:** Vite answers 200 + `index.html`; the plain server answers 404 (plain text). Still to check
+  by hand: that `presentations.js` / `handout.js` / `imports-loader.js` show a sensible error for a missing
+  markdown or `imports:` file (under Vite they received HTML and may have treated it as markdown).
+* **Unsatisfiable Range** on presentation media: Vite answers **500**; the plain server answers 416.
+* **Standalone mode:** settled. `server/app.js` mounts `presentations_<key>/` explicitly in both modes.
+* **Developer loop:** settled. `npm run dev` in the submodule runs `server/main.js` (vendor modules rebuilt by
+  `prestart`, ~0.1 s) beside the sass watch; `js/` is served unbundled, so an edit needs only a page reload. No
+  module HMR. `npm run dev:vite` keeps the old setup until Vite is removed.
 
 ---
 

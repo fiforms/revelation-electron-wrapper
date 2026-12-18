@@ -216,7 +216,8 @@ async function run() {
     'chart.js',
     'es-abstract',
     'highlight.js',
-    // Vite dev server (the only way the app runs it) needs neither; rolldown does the bundling.
+    // Build-only (npm run build ran before packaging). `npm prune --production` already drops the
+    // devDependencies; these stay listed because Vite still pulls some in as optional peers.
     '@esbuild',
     'esbuild',
     'lightningcss*',

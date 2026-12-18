@@ -4,6 +4,7 @@
 // Reuses initMediaLibrary from the app's /js/media-core.js; the chosen item (or null on
 // cancel) goes back through pluginTrigger('mediafx', 'insertSelectedMedia', { item }).
 import { initMediaLibrary } from '/js/media-core.js';
+import { onServerEvent } from '/js/server-events.js';
 window.translationsources ||= [];
 window.translationsources.push(new URL('./locales/translations.json', window.location.href).pathname);
 if (typeof window.loadTranslations === 'function') {
@@ -35,10 +36,9 @@ if (url_key && backLink) {
   const isPickerMode = slug && mdFile;
 
 
-// Vite HMR hook (unchanged)
-if (import.meta.hot) {
-  import.meta.hot.on('reload-media', () => location.reload());
-}
+// Reload when a media-library sidecar changes (js/server-events.js). This page is served raw from
+// the plugins folder, so the old import.meta.hot listener never fired here.
+onServerEvent('reload-media', () => location.reload());
 
 if(window.electronAPI) {
   const linkBack = document.getElementById('back-link');

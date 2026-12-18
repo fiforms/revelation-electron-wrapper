@@ -12,6 +12,9 @@
   <div id="back-link" style="margin-bottom: 1rem; text-align: left;"></div>
   <div id="media-grid-container" data-translate>Loading...</div>
 
+  <!-- This page is served as-is from the plugins folder, so it carries its own import map for the one
+       package its modules import by name (js/server-events.js). Keep it in step with dist/vendor. -->
+  <script type="importmap">{"imports":{"socket.io-client":"/vendor/socket.io-client.js"}}</script>
   <script src="/js/translate.js"></script>
   <script type="module" src="./media-picker.js"></script>
   <script src="/js/sidebarloader.js"></script>

@@ -1,5 +1,7 @@
-// npm preinstall hook: requires the revelation/ submodule, then runs
-// `npm install --omit=dev` and `npm run build` inside it.
+// npm preinstall hook (developer checkouts; packaged apps ship revelation pre-built): requires the
+// revelation/ submodule, then runs `npm install` and `npm run build` inside it. The install includes
+// devDependencies because the build needs them (esbuild, sass); scripts/prepackage.js prunes them
+// (`npm prune --production` plus an explicit list) before electron-builder copies node_modules.
 const path = require('path');
 const { execSync } = require('child_process');
 
@@ -21,7 +23,7 @@ function run(command, options = {}) {
 }
 
 console.log('📦 Installing Revelation GUI dependencies...');
-run('npm install --omit=dev', { cwd: revelationDir });
+run('npm install', { cwd: revelationDir });
 
 console.log('🏗️  Building Revelation GUI...');
 run('npm run build', { cwd: revelationDir });
