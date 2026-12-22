@@ -15,7 +15,7 @@
     <string name="import_url">Import from URL…</string>
     <string name="import_url_help">The address of a presentation on the web or on a computer running REVELation in network mode (it must have a manifest.json). Media it uses is added to your library.</string>
     <string name="import_action">Import</string>
-    <string name="scan_qr">Scan QR code…</string>
+    <string name="scan_qr">Import from QR code…</string>
     <string name="scan_failed">The QR scanner could not start: %1$s</string>
     <string name="scan_not_a_link">That QR code is not a web address:\n\n%1$s</string>
     <string name="scan_remote_code">That is the remote-control code (R). On the computer, press A to show the presentation\'s share code, and scan that.</string>
@@ -24,6 +24,8 @@
     <string name="delete">Delete</string>
     <string name="importing">Importing…</string>
     <string name="downloading">Downloading presentation…</string>
+    <string name="progress_files">Downloading file %1$d of %2$d…</string>
+    <string name="progress_media">Downloading media %1$d of %2$d…</string>
     <string name="deleting">Deleting…</string>
     <string name="no_presentations">There are no presentations to delete.</string>
     <string name="read_failed">Could not read the file: %1$s</string>

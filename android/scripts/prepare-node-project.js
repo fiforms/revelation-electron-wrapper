@@ -4,7 +4,7 @@
 //   decide whether to unpack again after an update)
 // from a staging copy in android/build/nodejs-project/:
 //   main.js, import.js         android/node/*.js (the entry point and the import handler)
-//   wrapper/lib/               lib/importCore.js and the wrapper modules it requires (found by
+//   wrapper/lib/               lib/importCore.js, mediaUsageScanner.js, mediaLibraryCore.js and the wrapper modules they require (found by
 //                              following require() calls), so imports run the desktop's own code
 //   wrapper/node_modules/      the npm packages those modules require, with their dependencies
 //   revelation/                server/, js/, dist/ (minus legacy dist/oldcss), the HTML pages,
@@ -47,7 +47,7 @@ const stageDir = path.join(androidDir, 'build', 'nodejs-project');
 const assetsDir = path.join(androidDir, 'app', 'src', 'main', 'assets');
 const zipPath = path.join(assetsDir, 'nodejs-project.zip');
 // Wrapper modules the phone runs, followed through their require() calls.
-const WRAPPER_ENTRY_MODULES = ['lib/importCore.js'];
+const WRAPPER_ENTRY_MODULES = ['lib/importCore.js', 'lib/mediaUsageScanner.js', 'lib/mediaLibraryCore.js'];
 
 const REVELATION_ENTRIES = [
   'server', 'js', 'dist', 'package.json', 'README.md', 'reveal-remote.js.default',

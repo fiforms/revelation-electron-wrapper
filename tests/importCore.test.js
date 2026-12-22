@@ -219,3 +219,108 @@ test('importUrlMedia does not replace media the library already has', async () =
   assert.strictEqual(fetched, 0);
   assert.strictEqual(fs.readFileSync(path.join(mediaDir, 'bg.png'), 'utf8'), 'MINE');
 });
+
+// --- Same presentationId: update the copy already in the library -------------------------------
+
+const PID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+function existingCopy(presentationsDir, slug, files) {
+  const dir = path.join(presentationsDir, slug);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), content);
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ presentationId: PID, files: [] }));
+  return dir;
+}
+
+const entry = (filename, content) => ({ filename, size: Buffer.byteLength(content), sha1: sha1(content) });
+
+test('a URL import of a presentation already in the library can update it, downloading only changed files', async () => {
+  const { presentationsDir } = library();
+  const dir = existingCopy(presentationsDir, 'my-deck', {
+    'presentation.md': '# old', 'notes.md': 'same', 'gone.md': 'removed upstream'
+  });
+  const manifest = { presentationId: PID, files: [entry('presentation.md', '# new'), entry('notes.md', 'same'), { filename: 'manifest.json' }] };
+  const requested = [];
+  const http = require('http');
+  const files = {
+    '/p/deck/manifest.json': JSON.stringify(manifest), '/p/deck/presentation.md': '# new', '/p/deck/notes.md': 'same'
+  };
+  const server = http.createServer((req, res) => {
+    requested.push(req.url);
+    const body = files[req.url];
+    if (body === undefined) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200); res.end(body);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const progress = [];
+  let offered = null;
+  try {
+    const result = await importCore.downloadUrlPresentation({
+      url: `http://127.0.0.1:${server.address().port}/p/deck/`, presentationsDir, log: quiet,
+      hooks: {
+        chooseExisting: async ({ presentationId, matches }) => { offered = { presentationId, matches }; return { slug: 'my-deck' }; },
+        onProgress: (p) => progress.push(p)
+      }
+    });
+    assert.deepStrictEqual(offered, { presentationId: PID, matches: ['my-deck'] });
+    assert.strictEqual(result.success, true);
+    assert.strictEqual(result.slug, 'my-deck', 'the folder keeps its name');
+    assert.strictEqual(result.updated, true);
+    assert.strictEqual(result.reused, 1);
+    assert.ok(!requested.includes('/p/deck/notes.md'), 'an unchanged file is not downloaded');
+    assert.strictEqual(fs.readFileSync(path.join(dir, 'presentation.md'), 'utf8'), '# new');
+    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['manifest.json', 'notes.md', 'presentation.md'],
+      'a file gone from the source is gone here too');
+    assert.deepStrictEqual(fs.readdirSync(presentationsDir).sort(), ['_media', 'my-deck'], 'no staging folder is left');
+    assert.deepStrictEqual(progress.map((p) => [p.phase, p.done, p.total]), [['files', 0, 3], ['files', 1, 3], ['files', 2, 3]]);
+  } finally {
+    server.close();
+  }
+});
+
+test('a URL import can still make a separate copy, or be cancelled, when the presentation is already there', async () => {
+  const { presentationsDir } = library();
+  existingCopy(presentationsDir, 'my-deck', { 'presentation.md': '# old' });
+  const { server, base } = await serveFiles({
+    '/p/deck/manifest.json': JSON.stringify({ presentationId: PID, files: [entry('presentation.md', '# new')] }),
+    '/p/deck/presentation.md': '# new'
+  });
+  try {
+    const canceled = await importCore.downloadUrlPresentation({
+      url: `${base}/p/deck/`, presentationsDir, log: quiet, hooks: { chooseExisting: async () => ({ canceled: true }) }
+    });
+    assert.strictEqual(canceled.canceled, true);
+    assert.deepStrictEqual(fs.readdirSync(presentationsDir).sort(), ['_media', 'my-deck']);
+
+    const copy = await importCore.downloadUrlPresentation({
+      url: `${base}/p/deck/`, presentationsDir, log: quiet, hooks: { chooseExisting: async () => null }
+    });
+    assert.strictEqual(copy.success, true);
+    assert.notStrictEqual(copy.slug, 'my-deck');
+    assert.strictEqual(fs.readFileSync(path.join(presentationsDir, 'my-deck', 'presentation.md'), 'utf8'), '# old');
+  } finally {
+    server.close();
+  }
+});
+
+test('a .revel of a presentation already in the library can replace it, keeping its folder name', async () => {
+  const { presentationsDir, mediaDir } = library();
+  const dir = existingCopy(presentationsDir, 'my-deck', { 'presentation.md': '# old', 'gone.md': 'x' });
+  const zipPath = await makeRevel([
+    ['presentation.md', '# new'],
+    ['manifest.json', JSON.stringify({ presentationId: PID, files: [entry('presentation.md', '# new')] })]
+  ]);
+  const destPath = importCore.uniquePresentationDestPath(presentationsDir, 'sunday-deck');
+  let matches = null;
+  const result = await importCore.extractZipPresentation({
+    zipPath, destPath, mediaDir, log: quiet,
+    hooks: { chooseExisting: async (o) => { matches = o.matches; return { slug: 'my-deck' }; } }
+  });
+  assert.deepStrictEqual(matches, ['my-deck'], 'the incoming folder itself is not offered');
+  assert.strictEqual(result.success, true);
+  assert.strictEqual(result.slug, 'my-deck');
+  assert.strictEqual(result.updated, true);
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['manifest.json', 'presentation.md']);
+  assert.strictEqual(fs.readFileSync(path.join(dir, 'presentation.md'), 'utf8'), '# new');
+  assert.deepStrictEqual(fs.readdirSync(presentationsDir).sort(), ['_media', 'my-deck']);
+});

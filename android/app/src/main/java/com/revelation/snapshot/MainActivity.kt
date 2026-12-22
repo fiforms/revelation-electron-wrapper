@@ -6,6 +6,7 @@
 //   a presentation URL -> a choice of Show on device / Presenter mode (PresentationActivity)
 //   another page of the local server (handout...) -> loaded in this WebView (Back returns)
 //   any other host -> the browser
+// The media library page gets "in use" marks and Delete Media Item from MediaBridge.
 // The + button opens LibraryActions (import a file or URL, delete). Files and links shared to the
 // app or opened with it ("Open with") are imported once the server is ready. Once it is, Peering
 // learns the master-mode state from Node (and starts PeerService if it is on).
@@ -35,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var addButton: View
     private lateinit var library: LibraryActions
+    private lateinit var mediaBridge: MediaBridge
     private var serverReady = false
     private var pendingIntent: Intent? = null
 
@@ -50,6 +52,7 @@ class MainActivity : Activity() {
         pendingIntent = intent
 
         WebViews.configure(webView, this)
+        mediaBridge = MediaBridge(this, webView).also { it.install() }
         WebViews.padForSystemBars(findViewById(R.id.root))
         webView.settings.setSupportMultipleWindows(true)
         webView.settings.javaScriptCanOpenWindowsAutomatically = true
@@ -150,6 +153,13 @@ class MainActivity : Activity() {
         status.visibility = View.GONE
         webView.visibility = View.VISIBLE
         addButton.visibility = View.VISIBLE
+    }
+
+    override fun onDestroy() {
+        // ControlChannel is process-wide; a stale LibraryActions would answer Node's questions on a dead window.
+        library.close()
+        mediaBridge.close()
+        super.onDestroy()
     }
 
     // launchMode singleTask: a file or link shared while the app is open arrives here.

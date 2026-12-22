@@ -1,5 +1,5 @@
 // LibraryActions: adding and removing presentations, for MainActivity (phase 2 of android/PLAN.md).
-//   showMenu()            Import file… / Import from URL… / Scan QR code… / Delete a presentation… /
+//   showMenu()            Import file… / Import from URL… / Import from QR code… / Delete a presentation… /
 //                         Peering… (Peering.showDialog)
 //   importUri(uri)        a .revel/.zip from the file picker, "Open with" or Share: copied into
 //                         cacheDir/imports/ (Node only reads files, and deletes that copy afterwards)
@@ -9,7 +9,10 @@
 //                         needs no camera permission; the module downloads on first use
 //   handleIntent(intent)  ACTION_VIEW / ACTION_SEND (a file, or text containing a link)
 // The work runs in Node (android/node/import.js, the desktop's lib/importCore.js), reached through
-// ControlChannel. While it runs, Node may ask a question ({type:'confirm'}), answered with a dialog.
+// ControlChannel. While it runs, Node may ask a question ({type:'confirm'}, with an optional third
+// button `alt`, e.g. Update / Keep both / Cancel when the presentation is already on the phone),
+// answered with a dialog, and reports {type:'import-progress'}, shown as "file X of Y" and a bar in
+// the busy dialog.
 // The list page refreshes by itself: Node rebuilds the index and the server tells open pages.
 package com.revelation.snapshot
 
@@ -19,7 +22,12 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -37,11 +45,27 @@ class LibraryActions(private val activity: Activity) {
     }
 
     private var busy: AlertDialog? = null
+    private var busyText: TextView? = null
+    private var busyBar: ProgressBar? = null
     private val pending = mutableSetOf<String>()
 
+    private val listener: (JSONObject) -> Unit = ::onMessage
+
     init {
-        ControlChannel.addListener(::onMessage)
+        ControlChannel.addListener(listener)
     }
+
+    /** The channel outlives the activity: a destroyed activity must stop hearing it, or a late
+     *  question from Node would try to show a dialog on a dead window (BadTokenException). */
+    fun close() {
+        ControlChannel.removeListener(listener)
+        busy?.dismiss()
+        busy = null
+        busyText = null
+        busyBar = null
+    }
+
+    private fun alive() = !activity.isFinishing && !activity.isDestroyed
 
     fun showMenu() {
         AlertDialog.Builder(activity)
@@ -232,6 +256,7 @@ class LibraryActions(private val activity: Activity) {
     private fun onMessage(message: JSONObject) {
         when (message.optString("type")) {
             "confirm" -> answerConfirm(message)
+            "import-progress" -> if (message.optString("requestId") in pending) showProgress(message)
             "import-result" -> {
                 if (!pending.remove(message.optString("requestId"))) return
                 if (message.optBoolean("canceled")) finish(true, null, null)
@@ -242,29 +267,75 @@ class LibraryActions(private val activity: Activity) {
 
     private fun answerConfirm(message: JSONObject) {
         val confirmId = message.optString("confirmId")
-        val reply = { ok: Boolean ->
-            ControlChannel.send(JSONObject().put("type", "confirm-reply").put("confirmId", confirmId).put("ok", ok))
+        val reply = { choice: String ->
+            ControlChannel.send(JSONObject().put("type", "confirm-reply").put("confirmId", confirmId)
+                .put("ok", choice == "ok").put("choice", choice))
         }
+        // No window to ask in: answer "no" so the import is cancelled rather than left waiting.
+        if (!alive()) { reply("cancel"); return }
         val text = listOf(message.optString("message"), message.optString("detail")).filter { it.isNotBlank() }.joinToString("\n\n")
-        AlertDialog.Builder(activity)
+        val builder = AlertDialog.Builder(activity)
             .setTitle(message.optString("title"))
             .setMessage(text)
-            .setPositiveButton(message.optString("ok", "OK")) { _, _ -> reply(true) }
-            .setNegativeButton(message.optString("cancel", "Cancel")) { _, _ -> reply(false) }
+            .setPositiveButton(message.optString("ok", "OK")) { _, _ -> reply("ok") }
+            .setNegativeButton(message.optString("cancel", "Cancel")) { _, _ -> reply("cancel") }
             .setCancelable(false)
-            .show()
+        val alt = message.optString("alt")
+        if (alt.isNotBlank()) builder.setNeutralButton(alt) { _, _ -> reply("alt") }
+        builder.show()
     }
 
+    /** A message, and a bar that is indeterminate until Node reports progress. Centered explicitly:
+     *  the plain message dialog this replaced ran off the bottom of the screen on the owner's phone. */
     private fun showBusy(textRes: Int) {
+        if (!alive()) return
         busy?.dismiss()
-        busy = AlertDialog.Builder(activity).setMessage(textRes).setCancelable(false).show()
+        val builder = AlertDialog.Builder(activity).setCancelable(false)
+        val context = builder.context // the dialog's theme, so the text has the dialog's colours
+        val pad = (24 * activity.resources.displayMetrics.density).toInt()
+        val text = TextView(context).apply {
+            setText(textRes)
+            textSize = 16f
+        }
+        val bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = pad / 2 }
+        }
+        val layout = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            addView(text)
+            addView(bar)
+        }
+        busy = builder.setView(layout).create().apply {
+            window?.setGravity(Gravity.CENTER)
+            show()
+        }
+        busyText = text
+        busyBar = bar
+    }
+
+    private fun showProgress(message: JSONObject) {
+        val total = message.optInt("total")
+        val done = message.optInt("done").coerceIn(0, total)
+        if (total <= 0) return
+        val res = if (message.optString("phase") == "media") R.string.progress_media else R.string.progress_files
+        busyText?.text = activity.getString(res, minOf(done + 1, total), total)
+        busyBar?.apply {
+            isIndeterminate = false
+            max = total
+            progress = done
+        }
     }
 
     private fun finish(success: Boolean, message: String?, error: String?) {
         busy?.dismiss()
         busy = null
+        busyText = null
+        busyBar = null
         val text = if (success) message else error
-        if (text.isNullOrBlank()) return
+        if (text.isNullOrBlank() || !alive()) return
         if (success) {
             Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
         } else {

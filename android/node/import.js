@@ -7,10 +7,17 @@
 //   {type:'import-zip', requestId, path}       path: a copy the app made in its cache dir (deleted after)
 //   {type:'import-url', requestId, url}           also what a scanned QR code (the desktop's "A" share) sends
 //   {type:'delete-presentation', requestId, slug}
-// Each is answered with {type:'import-result', requestId, success, slug?, message?, error?, canceled?}.
+//   {type:'media-used', requestId}                 -> used: the media library's "in use" names
+//   {type:'media-delete', requestId, filename}     one library item (refused while a presentation uses it)
+// Each is answered with {type:'import-result', requestId, success, slug?, message?, error?, canceled?, used?}.
+// The two media requests come from the media library page, through the app (MediaBridge.kt).
 // While running, an import may ask the user something:
-//   -> {type:'confirm', confirmId, title, message, detail, ok, cancel}
-//   <- {type:'confirm-reply', confirmId, ok: bool}
+//   -> {type:'confirm', confirmId, title, message, detail, ok, cancel, alt?}
+//   <- {type:'confirm-reply', confirmId, ok: bool, choice?: 'ok'|'alt'|'cancel'}   (alt: a third button)
+// and reports progress: {type:'import-progress', requestId, phase:'files'|'media', done, total}.
+// Same presentation again: when the incoming manifest's presentationId matches a presentation on the
+// phone, the app asks Update / Keep both / Cancel (importCore hooks.chooseExisting). Update keeps the
+// folder name; from a URL it is a one-way sync that downloads only changed files.
 // Media: a zip/.revel brings its own (_resources/_media goes into the library, as on the desktop). A URL
 // import gets the same, plus front-matter media the library lacks from the source's own library
 // (importCore.importUrlMedia), so a deck shared from a laptop arrives with its backgrounds.
@@ -25,18 +32,44 @@ const crypto = require('crypto');
 const importCore = require('./wrapper/lib/importCore');
 const { slugify, resolveInside } = require('./wrapper/lib/pathSafety');
 const { downloadToFile } = require('./wrapper/lib/httpUtil');
+const { parseFrontMatter } = require('./wrapper/lib/frontMatter');
+const { scanAllPresentations } = require('./wrapper/lib/mediaUsageScanner');
+const { deleteMediaItem } = require('./wrapper/lib/mediaLibraryCore');
 
 function createImportHandler({ presentationsDir, cacheDir, appVersion, post, rebuildIndex }) {
   const mediaDir = path.join(presentationsDir, '_media');
   const pendingConfirms = new Map();
   let queue = Promise.resolve();
+  let currentRequestId = null; // requests run one at a time; progress is tagged with this one
 
-  function confirm({ title, message, detail = '', ok = 'OK', cancel = 'Cancel' }) {
+  // Resolves 'ok', 'alt' (only when an alt label is given) or 'cancel'.
+  function ask({ title, message, detail = '', ok = 'OK', cancel = 'Cancel', alt }) {
     const confirmId = crypto.randomUUID();
     return new Promise((resolve) => {
       pendingConfirms.set(confirmId, resolve);
-      post({ type: 'confirm', confirmId, title, message, detail, ok, cancel });
+      post({ type: 'confirm', confirmId, title, message, detail, ok, cancel, ...(alt ? { alt } : {}) });
     });
+  }
+  const confirm = async (options) => (await ask(options)) === 'ok';
+
+  // The title in the presentation's front matter, for the "already on this phone" question.
+  function presentationTitle(slug) {
+    try {
+      const dir = path.join(presentationsDir, slug);
+      const md = fs.existsSync(path.join(dir, 'presentation.md'))
+        ? 'presentation.md'
+        : fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort()[0];
+      const title = md && parseFrontMatter(fs.readFileSync(path.join(dir, md), 'utf8')).data?.title;
+      return title ? String(title) : slug;
+    } catch {
+      return slug;
+    }
+  }
+
+  // Several copies can share an ID (a duplicated folder): offer the most recently changed one.
+  function newestOf(slugs) {
+    const mtime = (slug) => { try { return fs.statSync(path.join(presentationsDir, slug, 'manifest.json')).mtimeMs; } catch { return 0; } };
+    return slugs.reduce((a, b) => (mtime(b) > mtime(a) ? b : a));
   }
 
   const hooks = {
@@ -58,6 +91,24 @@ function createImportHandler({ presentationsDir, cacheDir, appVersion, post, reb
         ok: 'Download',
         cancel: 'Skip'
       });
+    },
+    async chooseExisting({ matches }) {
+      const slug = newestOf(matches);
+      const title = presentationTitle(slug);
+      const answer = await ask({
+        title: 'Already on this phone',
+        message: `“${title}” is already on this phone${title === slug ? '' : ` (${slug})`}.`,
+        detail: 'Update it to this version, or keep both as separate presentations?',
+        ok: 'Update',
+        alt: 'Keep both',
+        cancel: 'Cancel'
+      });
+      if (answer === 'ok') return { slug };
+      if (answer === 'cancel') return { canceled: true };
+      return null;
+    },
+    onProgress({ phase, done, total }) {
+      post({ type: 'import-progress', requestId: currentRequestId, phase, done, total });
     },
     async downloadToTemp(url) {
       const dir = path.join(cacheDir, 'media-downloads');
@@ -122,7 +173,26 @@ function createImportHandler({ presentationsDir, cacheDir, appVersion, post, reb
     return { success: true, slug: name, message: `Deleted ${name}` };
   }
 
-  const handlers = { 'import-zip': importZip, 'import-url': importUrl, 'delete-presentation': deletePresentation };
+  async function mediaUsed() {
+    return { success: true, used: Array.from(await scanAllPresentations(presentationsDir)) };
+  }
+
+  // The page only offers Delete for unused items; check again here, since the page's list can be old.
+  async function mediaDelete({ filename }) {
+    const name = String(filename || '');
+    if ((await scanAllPresentations(presentationsDir)).has(name)) {
+      throw new Error('A presentation on this phone still uses this media item.');
+    }
+    const { deleted } = deleteMediaItem(mediaDir, name);
+    if (!deleted) throw new Error('Media item not found.');
+    return { success: true, message: `Deleted ${name}` };
+  }
+
+  const handlers = {
+    'import-zip': importZip, 'import-url': importUrl, 'delete-presentation': deletePresentation,
+    'media-used': mediaUsed, 'media-delete': mediaDelete
+  };
+  const readOnly = new Set(['media-used']);
 
   // Returns true when the message was ours.
   function handleMessage(data) {
@@ -130,7 +200,7 @@ function createImportHandler({ presentationsDir, cacheDir, appVersion, post, reb
       const resolve = pendingConfirms.get(data.confirmId);
       if (resolve) {
         pendingConfirms.delete(data.confirmId);
-        resolve(data.ok === true);
+        resolve(data.choice === 'alt' ? 'alt' : data.ok === true ? 'ok' : 'cancel');
       }
       return true;
     }
@@ -138,11 +208,13 @@ function createImportHandler({ presentationsDir, cacheDir, appVersion, post, reb
     if (!handler) return false;
     const requestId = data.requestId || null;
     queue = queue.then(async () => {
+      currentRequestId = requestId;
       let reply;
       try {
         const result = await handler(data);
-        if (result?.success) rebuildIndex();
+        if (result?.success && !readOnly.has(data.type)) rebuildIndex();
         reply = { success: !!result?.success, canceled: !!result?.canceled, slug: result?.slug, message: result?.message, error: result?.error };
+        if (result?.used) reply.used = result.used;
       } catch (err) {
         console.error(`[import] ${data.type} failed: ${err.message}`);
         reply = { success: false, error: err.message };

@@ -149,8 +149,8 @@ Keep the copies down (CLAUDE.md "Reuse before you write"):
 
 - **List page** loads with `tap=open`: one tap opens the mode chooser; long-press is still the
   context menu.
-- **+ button** (bottom right): Import file… (system file picker) / Import from URL… / Scan QR
-  code… / Delete a presentation…. "Open with" and Share from other apps (a file, or text with a
+- **+ button** (bottom right): Import file… (system file picker) / Import from URL… / Import
+  from QR code… / Delete a presentation…. "Open with" and Share from other apps (a file, or text with a
   link) import too.
 - **Kotlin ↔ Node**: `ControlChannel.kt` talks JSON lines over `filesDir/control.sock`;
   `android/node/import.js` runs the requests one at a time and asks questions back
@@ -166,6 +166,20 @@ Keep the copies down (CLAUDE.md "Reuse before you write"):
   sidecar, thumbnail and large variant) without asking; other addresses only after a yes. The
   desktop's URL import does not do this yet (TODO.md). There is no ffmpeg, so media without a
   thumbnail at the source has none.
+- **Same presentation again** (added 2026-12-22): when the incoming manifest's `presentationId`
+  matches a presentation on the phone, the app asks **Update / Keep both / Cancel**
+  (`importCore` hook `chooseExisting`; several matches → the most recently changed is offered).
+  Update keeps the folder name. From a .revel it replaces the folder; from a URL or QR code it is
+  a one-way sync: built in a hidden `.incoming-*` folder, files whose sha1 matches the old copy
+  are copied instead of downloaded, files gone from the source are dropped, then swapped in. For
+  the usual edit on computer → re-scan on phone loop. The desktop does not pass the hook yet.
+- **Media library delete** (added 2026-12-22): `MediaBridge.kt` gives media-library.html a
+  `window.RevelationMediaLibraryHost` (getUsedMedia, deleteMediaItem), which `js/media-core.js`
+  uses when there is no electronAPI. Node answers `media-used` / `media-delete`
+  (`lib/mediaUsageScanner.js`, `lib/mediaLibraryCore.js`, shared with the desktop) and refuses to
+  delete media a presentation still uses. Delete High-res / Download High-res stay desktop-only.
+- **Progress**: Node posts `import-progress` (file X of Y, then media X of Y); the busy dialog
+  shows it with a bar.
 - **Limits**: the source needs a `manifest.json`, which the desktop writes on builder save,
   export and publish, so a deck never saved in the builder can't be imported by URL yet.
 
