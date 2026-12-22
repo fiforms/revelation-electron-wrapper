@@ -1,5 +1,90 @@
 # CHANGELOG
 
+# REVELation Snapshots Presenter 1.0.17
+
+## New
+
+* **Android app (side-loaded APK).** Runs the REVELation server inside the
+  phone app (nodejs-mobile) behind WebViews. It lists and plays presentations,
+  has a **Presenter mode** (the Reveal Remote UI driving a hidden master
+  view), and can act as a peer master (pairing PIN, network announcement,
+  Peer Push and Peer Close). Import from a file, Open with/Share, a URL or a
+  QR code, with media. Re-importing a presentation that is already on the
+  phone asks **Update / Keep both / Cancel**; from a URL, Update is a one-way
+  sync that only downloads changed files. Import shows file-by-file progress,
+  the media library can delete unused items, and the CCLI, Highlight and
+  MathJax plugins work on the phone. Release builds are signed; see
+  `android/INSTALL.md` for install and update steps.
+* **Update Now (Windows and Linux).** The weekly update dialog can download
+  and install a new release in the app (NSIS, .deb and .rpm builds), with
+  progress, then offers **Restart Now** or **Install When I Quit**. Restart
+  Now is only offered when no presentation window or transcode would be cut
+  off. macOS builds keep the Download button.
+* **CCLI usage log.** The `credit_ccli` plugin records which CCLI songs were
+  shown, for how long and on how many slides, on the main window, extra
+  screens and peer/follower windows, into a local log. A **Pre-service /
+  Performance** mode (per profile) is shown on the presentation list and
+  followers adopt the master's mode. The report window filters by date, role
+  and minimum seconds, lets you untick individual uses, and exports CSV.
+  Pre-service uses are left out by default.
+* **Linux:** windows now match their `.desktop` entry (`desktopName`), so
+  they group and show the right icon under Wayland and X11.
+
+## Changes
+
+* **The local server no longer uses Vite.** One plain Node/Express process
+  serves the presentation app, the four Socket.IO servers and the media. Start
+  up is lighter and the Vite dev-server attack surface is gone. The setting is
+  now labelled **Server Port**.
+* **Peer reload on builder re-link.** Re-linking the builder saves if needed,
+  waits for the server to notice the change, then forces peers to reload before
+  slide sync resumes, so followers always show current content. Saving a file
+  that did not change still announces it, so a second Ctrl+S reloads a live
+  presentation, and Ctrl+S no longer drops the last keystroke typed in the rich
+  editor.
+* **Legacy `/oldcss` theme snapshots are removed.** Older presentations render
+  with the current themes. Exports no longer include the snapshots.
+* **Smaller installs.** `npm install` fetches only the KJV (other Bibles are
+  downloaded in the app, as in release builds). Packaged builds leave out
+  source maps, minified plugin bundles, build-only MathJax, internal developer
+  docs, and ffmpeg build output.
+* **Peer Push carries plugin parameters** (the CCLI licence), so a pushed page
+  behaves like the master's.
+* **Media library:** deleting a media item works from the host API, also
+  removes the high-resolution variant, and refuses media still in use.
+* The Import pipeline moved into an Electron-free module shared with the
+  Android app. Desktop behaviour is unchanged.
+
+## Fixes
+
+* **Security:** the server checks the `Host` header on loopback-only routes,
+  no longer answers `null`-origin CORS requests, blocks `/__open-in-editor`
+  and hardens the `index.json` gate.
+* **mediashare:** audio is rendered as `<video>`, so core media sync reaches
+  peers.
+* **mediafx:** the media picker listens for server events, so its list
+  refreshes again.
+* The library buttons no longer land under the heading at startup.
+* Remote left/right arrows on the Android presenter act as previous/next
+  (the hidden master is laid out at 1280x720 so Reveal does not switch to its
+  scroll view).
+
+## Plugins
+
+* `credit_ccli`, `mediafx` and `mediashare` are 1.0.17.
+* PopplerPDF is unchanged (26.11 downloads, still published with the 1.0.16
+  release).
+
+## Build and dependencies
+
+* `ws` 8.23.3 (GHSA-37g9-w4hg-h9qr). Vite is no longer a dependency, which also
+  closes GHSA-p4f5-76q4-ffq7.
+* `electron-updater` added for Update Now. Packaging defaults to
+  `--publish never`; upload `latest.yml`, `latest-linux.yml` and the blockmap
+  with each release (see `BUILDING.md`).
+* `preinstall` runs a full `npm install` in `revelation/` before the build,
+  since the build needs devDependencies; packaging still prunes them.
+
 # REVELation Snapshots Presenter 1.0.16
 
 *There was no 1.0.15 release. Everything developed under 1.0.15 ships here.*
