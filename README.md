@@ -2,6 +2,11 @@
 
 ---
 
+> **⚠️ Use version 1.0.17 or later.**
+> Earlier releases serve presentations through the Vite development server, which has had serious security advisories, including remote code execution, and is exposed to your network in Network mode. Version 1.0.17 replaces it with a plain Node/Express server. Please do not keep using earlier versions. See the [release notes](https://github.com/fiforms/revelation-electron-wrapper/releases/tag/v1.0.17).
+
+---
+
 `revelation-electron-wrapper` is the cross-platform Electron desktop app for [REVELation Snapshot Presenter](https://github.com/fiforms/revelation).
 
 It wraps the core REVELation framework with a local app experience: presentation management, metadata and markdown editing, media workflows, peering/network controls, and export tooling.
