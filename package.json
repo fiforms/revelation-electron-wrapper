@@ -181,6 +181,8 @@
     "build:ffmpeg-mac-arm": "bash scripts/build-ffmpeg.sh darwin-arm64",
     "build:ffmpeg-mac-intel": "bash scripts/build-ffmpeg.sh darwin-x64",
     "build:ffmpeg-mac": "npm run build:ffmpeg-mac-arm && npm run build:ffmpeg-mac-intel",
+    "build:android": "node scripts/build-android.js release",
+    "build:android:debug": "node scripts/build-android.js debug",
     "dist-popplerpdf": "node scripts/dist-popplerpdf.js",
     "dist-win": "npm run tests:ci && npm run build && node scripts/package.js --win",
     "dist-linux": "npm run tests:ci && npm run build && node scripts/package.js --linux",

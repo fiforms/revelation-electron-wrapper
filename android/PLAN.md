@@ -291,6 +291,10 @@ Versions: Gradle 9.9.4 (wrapper, SHA-256 pinned), Android Gradle Plugin 9.5.3 (b
 compileSdk/targetSdk 36, minSdk 26, NDK 27.3.13750724, CMake 3.31.6, JDK 21. The app's version
 comes from the wrapper's `package.json`.
 
+From the repo root, `npm run build:android` (signed release) or `npm run build:android:debug` does all of
+the steps below (`scripts/build-android.js`: fetch nodejs-mobile if missing, build `revelation/`, Gradle under
+JDK 21) and prints the APK path. By hand:
+
 ```
 # once
 node android/scripts/fetch-nodejs-mobile.js
